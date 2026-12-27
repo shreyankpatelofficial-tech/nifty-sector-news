@@ -95,22 +95,58 @@ export async function onRequestGet(context) {
     if (attempt < 3) await new Promise((r) => setTimeout(r, 800 * 2 ** attempt));
   }
 
-  if (!resp || !resp.ok) {
+  let items = [];
+  let sourceName = "Google News (India)";
+  if (resp && resp.ok) {
+    items = parseRss(await resp.text(), limit);
+  }
+
+  // Fallback: Bing News RSS (different provider — usually not throttled at
+  // the same time). Some queries (notably banking ones) get persistent
+  // Google 503s from datacenter IPs, so this keeps every sector LIVE.
+  if (!items.length) {
+    try {
+      const bingUrl =
+        "https://www.bing.com/news/search?" +
+        new URLSearchParams({ q, format: "rss", mkt: "en-IN" }).toString();
+      const bresp = await fetch(bingUrl, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
+          Accept: "application/rss+xml, application/xml, text/xml",
+        },
+        cf: { cacheTtl: 240 },
+      });
+      if (bresp.ok) {
+        const bitems = parseRss(await bresp.text(), limit);
+        bitems.forEach((it) => {
+          if (!it.source) it.source = "Bing News";
+        });
+        if (bitems.length) {
+          items = bitems;
+          sourceName = "Bing News (fallback)";
+        }
+      }
+    } catch (e) {
+      lastError = e;
+    }
+  }
+
+  if (!items.length) {
     return Response.json(
       {
-        error: "Could not reach Google News after retries",
-        detail: String(lastError || "unknown error"),
+        error: "News sources busy, please retry in a minute",
+        detail: String(lastError || "no items returned"),
       },
       { status: 502, headers: { "Cache-Control": "no-store" } }
     );
   }
 
-  const xml = await resp.text();
   const payload = {
     query: q,
-    source: "Google News (India)",
+    source: sourceName,
     fetchedAt: new Date().toISOString(),
-    items: parseRss(xml, limit),
+    items,
   };
 
   const out = Response.json(payload, {
