@@ -94,6 +94,27 @@
   .nitem:hover .hd{color:#cfe6ff}
   .skel{margin:12px 10px;height:64px;border-radius:10px;background:linear-gradient(90deg,#101f38 25%,#182c4d 50%,#101f38 75%);background-size:200% 100%;animation:sh 1.2s infinite}
   @keyframes sh{to{background-position:-200% 0}}
+  .scanx-section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:20px}
+  .sx-head{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:space-between}
+  .sx-head h2{margin:0;font-size:20px}
+  .sx-head p{margin:5px 0 0;color:var(--muted);font-size:13.5px;max-width:760px}
+  .sx-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 8px}
+  .sx-tab{cursor:pointer;background:#0d1a30;border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600}
+  .sx-tab.active{background:var(--green-d);border-color:#1f7a4a;color:#baf0d2}
+  .sx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:8px}
+  .sx-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .sx-card:hover{border-color:#2f5b96}
+  .sx-thumb{display:block;aspect-ratio:16/9;background:linear-gradient(135deg,#13294a,#1b3a66)}
+  .sx-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .sx-body{padding:11px 12px 12px;display:flex;flex-direction:column;gap:7px;flex:1}
+  .sx-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px}
+  .sx-cat{color:#8be0b0;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+  .sx-time{color:var(--faint)}
+  .sx-title{color:var(--text);font-weight:600;font-size:14.5px;line-height:1.4}
+  .sx-title:hover{color:#cfe6ff;text-decoration:none}
+  .sx-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .sx-src{font-size:11.5px;color:var(--faint)}
+  .sx-skel{height:200px;border-radius:12px;background:linear-gradient(90deg,#101f38 25%,#182c4d 50%,#101f38 75%);background-size:200% 100%;animation:sh 1.2s infinite}
   .stock-section{background:linear-gradient(180deg,#122540,#0e1a30);border:1px solid #2a4a7a;border-radius:var(--radius);padding:18px;margin-bottom:20px}
   .stock-section .ss-head h2{margin:0 0 6px;font-size:20px}
   .stock-section .ss-head p{margin:0;color:var(--muted);font-size:14px;max-width:840px}
@@ -158,6 +179,23 @@
       <button class="btn primary" id="stockGo" type="button">📰 Stock News</button>
     </div>
     <div class="stock-examples" id="stockExamples"><span>Popular stocks:</span></div>
+  </section>
+
+  <section class="scanx-section" id="scanxSection">
+    <div class="sx-head">
+      <div>
+        <h2>📡 ScanX Live News <span style="color:var(--muted);font-size:13px;font-weight:400">by Dhan • scanx.trade</span></h2>
+        <p>ScanX par jo live news aa raha hai wahi yahan dikhega aur <b>auto-update</b> hoga — article par click karke pura ScanX par padho. Tabs se Stocks / Markets / Earnings ki ScanX news bhi dekho.</p>
+      </div>
+      <span class="np-mode sample" id="sxMode">LOADING</span>
+    </div>
+    <div class="sx-tabs" id="sxTabs"></div>
+    <div id="sxMeta" style="font-size:12.5px;color:var(--muted);margin-bottom:4px">ScanX se live headlines load ho rahi hain…</div>
+    <div class="sx-grid" id="sxGrid"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn primary sm" id="sxRefresh" type="button">↻ Refresh ScanX news</button>
+      <a class="btn sm" id="sxAll" href="https://scanx.trade/stock-market-news/latest-news" target="_blank" rel="noopener">Saari ScanX news ↗</a>
+    </div>
   </section>
 
   <div class="layout">
@@ -507,6 +545,97 @@ function renderGrid(){
 }
 qInput.addEventListener("input", renderGrid);
 catSel.addEventListener("change", renderGrid);
+
+
+/* ============ SCANX LIVE NEWS SECTION ============ */
+const SCANX_SEED = [{"title": "Bharatam Ventures ratifies name change from Pet Plastics with 100% votes", "link": "https://scanx.trade/stock-market-news/companies/bharatam-ventures-ratifies-name-change-pet-plastics-100-votes/59766233", "image": "https://news-images.dhan.co/bharatam-ventures-ratifies-name-change-pet-plastics-100-votes.jpg", "time": "2 days ago", "category": "Companies"}, {"title": "Kirloskar Ferrous suspends Hiriyr plant operations for five months", "link": "https://scanx.trade/stock-market-news/companies/kirloskar-ferrous-suspends-hiriyr-plant-operations-five-months/59758654", "image": "https://news-images.dhan.co/kirloskar-ferrous-suspends-hiriyr-plant-operations-five-months.jpg", "time": "2 days ago", "category": "Companies"}, {"title": "Action Construction Equipment schedules meet with Emkay Global on Dec 29", "link": "https://scanx.trade/stock-market-news/companies/action-construction-equipment-schedules-meet-emkay-global-dec-29/59758650", "image": "https://news-images.dhan.co/action-construction-equipment-schedules-meet-emkay-global-dec-29.jpg", "time": "2 days ago", "category": "Companies"}, {"title": "Hubtown receives notice from investigating officer under Companies Act Hubtown Limited received a notice from an Investigating Officer under Section 212(4) of the Companies Act, 2013. The notice, dated December 24, 2026, seeks information for an investigation into the company's affairs. Hubtown stated the notice does not allege any violations or contraventions by the company. No quantifiable impact on financial or operational activities has been reported.", "link": "https://scanx.trade/stock-market-news/companies/hubtown-receives-notice-investigating-officer-under-companies-act/59942169", "image": "https://news-images.dhan.co/hubtown-receives-notice-investigating-officer-under-companies-act.jpg", "time": "5 hrs ago", "category": "Companies"}, {"title": "Nifty Slips 245 Points as IT, FMCG Drag; Bank Nifty Holds Steady", "link": "https://scanx.trade/stock-market-news/markets/market-today-closing-bell-update-nifty50-share-price-sensex-share-price-crude-fii-gift-nifty-rupee-latest-24-12-2026/59653113", "image": "https://news-images.dhan.co/bells-images/Afternoon4.png", "time": "3 days ago", "category": "Markets"}, {"title": "Mid Day Bell: Nifty Slips 0.82% as IT, Telecom Drag; Metal Holds Firm", "link": "https://scanx.trade/stock-market-news/markets/market-today-mid-bell-update-nifty50-share-price-sensex-share-price-crude-fii-gift-nifty-rupee-latest-24-12-2026/59639490", "image": "https://news-images.dhan.co/bells-images/Afternoon4.png", "time": "3 days ago", "category": "Markets"}, {"title": "GIFT Nifty today, 24 December: Nifty, Sensex set for lower open", "link": "https://scanx.trade/stock-market-news/markets/market-today-morning-bell-update-nifty50-share-price-sensex-share-price-crude-fii-gift-nifty-rupee-latest-24-12-2026/59631884", "image": "https://news-images.dhan.co/bells-images/Afternoon4.png", "time": "3 days ago", "category": "Markets"}, {"title": "Stocks to Watch Today, December 24, 2026: BEL, Keystone Realtors, Brigade Enterprises, Gujarat Alkalies & Chemicals and Electrotherm", "link": "https://scanx.trade/stock-market-news/markets/stocks-watch-today-december-24-2026-bel-keystone-realtors-brigade/59621466", "image": "https://news-images.dhan.co/stocks-watch-today-december-24-2026-bel-keystone-realtors-brigade.jpg", "time": "3 days ago", "category": "Markets"}, {"title": "Nifty Edges Higher to 25,526 as Textiles Drag Sensex Gains", "link": "https://scanx.trade/stock-market-news/markets/market-today-closing-bell-update-nifty50-share-price-sensex-share-price-crude-fii-gift-nifty-rupee-latest-23-12-2026/59566711", "image": "https://news-images.dhan.co/bells-images/Afternoon3.png", "time": "4 days ago", "category": "Markets"}];
+const SX_CATS = [["latest","Latest"],["stocks","Stocks"],["markets","Markets"],["earnings","Earnings"],["orders-deals","Orders & Deals"],["ipo","IPO"]];
+const SX_BASE = "https://scanx.trade/stock-market-news/";
+let sxCat = "latest", sxLoading = false;
+const sxGrid = $("#sxGrid"), sxTabs = $("#sxTabs"), sxMode = $("#sxMode"), sxMeta = $("#sxMeta"), sxAll = $("#sxAll");
+
+function sxBadge(live){
+  if(!sxMode) return;
+  sxMode.className = "np-mode " + (live ? "live" : "sample");
+  sxMode.textContent = live ? "● LIVE" : "SAMPLE";
+}
+function renderScanx(items, live){
+  sxGrid.textContent = "";
+  sxBadge(live);
+  if(!items || !items.length){
+    const d = el("div","sx-card"); d.style.padding = "18px";
+    d.textContent = "ScanX live feed abhi nahi mila — thodi der me khud retry hoga, ya neeche ScanX par jaakar dekho.";
+    sxGrid.appendChild(d); return;
+  }
+  items.forEach(it=>{
+    const card = el("article","sx-card");
+    const thumb = el("a","sx-thumb"); thumb.href = it.link; thumb.target = "_blank"; thumb.rel = "noopener";
+    if(it.image){
+      const img = document.createElement("img");
+      img.src = it.image; img.alt = ""; img.loading = "lazy";
+      img.addEventListener("error", ()=>{ img.style.display = "none"; });
+      thumb.appendChild(img);
+    }else{
+      thumb.textContent = "📰";
+      thumb.style.cssText = "display:flex;align-items:center;justify-content:center;font-size:34px";
+    }
+    card.appendChild(thumb);
+    const body = el("div","sx-body");
+    const meta = el("div","sx-meta");
+    meta.appendChild(el("span","sx-cat", it.category || "ScanX"));
+    if(it.time) meta.appendChild(el("span","sx-time", it.time));
+    body.appendChild(meta);
+    const ttl = el("a","sx-title", it.title); ttl.href = it.link; ttl.target = "_blank"; ttl.rel = "noopener";
+    body.appendChild(ttl);
+    const foot = el("div","sx-foot");
+    foot.appendChild(el("span","sx-src","ScanX \u2022 Dhan"));
+    const go = el("a","btn sm","Padho \u2197"); go.href = it.link; go.target = "_blank"; go.rel = "noopener";
+    foot.appendChild(go);
+    body.appendChild(foot);
+    card.appendChild(body);
+    sxGrid.appendChild(card);
+  });
+}
+async function loadScanx(silent){
+  if(sxLoading) return; sxLoading = true;
+  if(!silent){
+    sxGrid.textContent = "";
+    for(let i = 0; i < 6; i++) sxGrid.appendChild(el("div","sx-skel"));
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), 25000);
+  try{
+    const res = await fetch("/api/scanx?cat=" + encodeURIComponent(sxCat) + "&limit=18", {signal: ctrl.signal, headers:{"Accept":"application/json"}});
+    clearTimeout(timer);
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    if(!data.items || !data.items.length) throw new Error("empty");
+    renderScanx(data.items, true);
+    if(sxMeta) sxMeta.textContent = "ScanX se LIVE \u2022 updated " + new Date(data.fetchedAt || Date.now()).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}) + " \u2022 category: " + sxCat;
+  }catch(err){
+    clearTimeout(timer);
+    const seed = sxCat === "latest" ? SCANX_SEED : [];
+    renderScanx(seed, false);
+    if(sxMeta) sxMeta.textContent = seed.length
+      ? "Sample headlines (27 Dec 2026) \u2014 LIVE ScanX feed is site ke Cloudflare deploy par chalu hoga, har 2 minute auto-update."
+      : "Is category ki live feed abhi nahi mili \u2014 2 minute me auto-retry hoga, ya ScanX par jaakar dekho.";
+  }
+  sxLoading = false;
+}
+SX_CATS.forEach(([key,label])=>{
+  const b = el("button","sx-tab" + (key === sxCat ? " active" : ""), label); b.type = "button"; b.dataset.cat = key;
+  b.addEventListener("click", ()=>{
+    sxCat = key;
+    sxTabs.querySelectorAll(".sx-tab").forEach(x=>x.classList.toggle("active", x.dataset.cat === key));
+    if(sxAll) sxAll.href = SX_BASE + (key === "latest" ? "latest-news" : key);
+    loadScanx(false);
+  });
+  sxTabs.appendChild(b);
+});
+const sxRefreshBtn = $("#sxRefresh");
+if(sxRefreshBtn) sxRefreshBtn.addEventListener("click", ()=>loadScanx(false));
+setInterval(()=>{ if(!document.hidden) loadScanx(true); }, 120000); /* har 2 minute auto-update */
+loadScanx(false);
 
 /* ============ INIT ============ */
 renderGrid();
