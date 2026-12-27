@@ -92,7 +92,7 @@ export async function onRequestGet(context) {
       resp = null;
       lastError = e;
     }
-    if (attempt < 2) await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+    if (attempt < 3) await new Promise((r) => setTimeout(r, 800 * 2 ** attempt));
   }
 
   if (!resp || !resp.ok) {
