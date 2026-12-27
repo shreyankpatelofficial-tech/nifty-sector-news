@@ -101,8 +101,8 @@
   .sx-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 8px}
   .sx-tab{cursor:pointer;background:#0d1a30;border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600}
   .sx-tab.active{background:var(--green-d);border-color:#1f7a4a;color:#baf0d2}
-  .sx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:8px}
-  .sx-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .sx-grid{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;scrollbar-width:thin}
+  .sx-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;flex:0 0 272px;scroll-snap-align:start}
   .sx-card:hover{border-color:#2f5b96}
   .sx-thumb{display:block;aspect-ratio:16/9;background:linear-gradient(135deg,#13294a,#1b3a66)}
   .sx-thumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -181,22 +181,6 @@
     <div class="stock-examples" id="stockExamples"><span>Popular stocks:</span></div>
   </section>
 
-  <section class="scanx-section" id="scanxSection">
-    <div class="sx-head">
-      <div>
-        <h2>📡 ScanX Live News <span style="color:var(--muted);font-size:13px;font-weight:400">by Dhan • scanx.trade</span></h2>
-        <p>ScanX par jo live news aa raha hai wahi yahan dikhega aur <b>auto-update</b> hoga — article par click karke pura ScanX par padho. Tabs se Stocks / Markets / Earnings ki ScanX news bhi dekho.</p>
-      </div>
-      <span class="np-mode sample" id="sxMode">LOADING</span>
-    </div>
-    <div class="sx-tabs" id="sxTabs"></div>
-    <div id="sxMeta" style="font-size:12.5px;color:var(--muted);margin-bottom:4px">ScanX se live headlines load ho rahi hain…</div>
-    <div class="sx-grid" id="sxGrid"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-      <button class="btn primary sm" id="sxRefresh" type="button">↻ Refresh ScanX news</button>
-      <a class="btn sm" id="sxAll" href="https://scanx.trade/stock-market-news/latest-news" target="_blank" rel="noopener">Saari ScanX news ↗</a>
-    </div>
-  </section>
 
   <div class="layout">
     <main>
@@ -225,6 +209,27 @@
       </div>
     </aside>
   </div>
+
+  <section class="scanx-section" id="scanxSection">
+    <div class="sx-head">
+      <div>
+        <h2>📡 ScanX Live News <span style="color:var(--muted);font-size:13px;font-weight:400">by Dhan • scanx.trade</span></h2>
+        <p>ScanX par jo live news aa raha hai wahi yahan dikhega aur <b>auto-update</b> hoga — article par click karke pura ScanX par padho. Tabs se Stocks / Markets / Earnings ki ScanX news bhi dekho.</p>
+      </div>
+      <span class="np-mode sample" id="sxMode">LOADING</span>
+      <span style="display:flex;gap:6px">
+        <button class="btn sm" id="sxPrev" type="button" aria-label="Previous">‹</button>
+        <button class="btn sm" id="sxNext" type="button" aria-label="Next">›</button>
+      </span>
+    </div>
+    <div class="sx-tabs" id="sxTabs"></div>
+    <div id="sxMeta" style="font-size:12.5px;color:var(--muted);margin-bottom:4px">ScanX se live headlines load ho rahi hain…</div>
+    <div class="sx-grid" id="sxGrid"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn primary sm" id="sxRefresh" type="button">↻ Refresh ScanX news</button>
+      <a class="btn sm" id="sxAll" href="https://scanx.trade/stock-market-news/latest-news" target="_blank" rel="noopener">Saari ScanX news ↗</a>
+    </div>
+  </section>
 
   <footer>
     <div class="cols">
@@ -560,6 +565,7 @@ function sxBadge(live){
   sxMode.textContent = live ? "● LIVE" : "SAMPLE";
 }
 function renderScanx(items, live){
+  const prevScroll = sxGrid.scrollLeft;
   sxGrid.textContent = "";
   sxBadge(live);
   if(!items || !items.length){
@@ -595,6 +601,7 @@ function renderScanx(items, live){
     card.appendChild(body);
     sxGrid.appendChild(card);
   });
+  if(prevScroll > 0) sxGrid.scrollLeft = prevScroll;
 }
 async function loadScanx(silent){
   if(sxLoading) return; sxLoading = true;
@@ -636,6 +643,28 @@ const sxRefreshBtn = $("#sxRefresh");
 if(sxRefreshBtn) sxRefreshBtn.addEventListener("click", ()=>loadScanx(false));
 setInterval(()=>{ if(!document.hidden) loadScanx(true); }, 120000); /* har 2 minute auto-update */
 loadScanx(false);
+
+/* Slider controls: arrows + khud slide (hover par rukega) */
+const sxPrev = $("#sxPrev"), sxNext = $("#sxNext");
+function sxStep(dir){
+  if(!sxGrid) return;
+  const c = sxGrid.querySelector(".sx-card");
+  const w = c ? c.offsetWidth + 14 : 300;
+  sxGrid.scrollBy({left: dir * w, behavior: "smooth"});
+}
+if(sxPrev) sxPrev.addEventListener("click", ()=>sxStep(-1));
+if(sxNext) sxNext.addEventListener("click", ()=>sxStep(1));
+let sxHover = false;
+if(sxGrid){
+  sxGrid.addEventListener("mouseenter", ()=>{ sxHover = true; });
+  sxGrid.addEventListener("mouseleave", ()=>{ sxHover = false; });
+}
+setInterval(()=>{
+  if(document.hidden || sxHover || !sxGrid) return;
+  const max = sxGrid.scrollWidth - sxGrid.clientWidth - 12;
+  if(sxGrid.scrollLeft >= max) sxGrid.scrollTo({left: 0, behavior: "smooth"});
+  else sxStep(1);
+}, 6000);
 
 /* ============ INIT ============ */
 renderGrid();
