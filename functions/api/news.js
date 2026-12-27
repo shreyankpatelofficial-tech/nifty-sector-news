@@ -70,26 +70,37 @@ export async function onRequestGet(context) {
     "https://news.google.com/rss/search?" +
     new URLSearchParams({ q, hl: "en-IN", gl: "IN", ceid: "IN:en" }).toString();
 
-  let resp;
-  try {
-    resp = await fetch(rssUrl, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
-        Accept: "application/rss+xml, application/xml, text/xml",
-      },
-      cf: { cacheTtl: 240 },
-    });
-  } catch (e) {
-    return Response.json(
-      { error: "Could not reach Google News", detail: String(e) },
-      { status: 502, headers: { "Cache-Control": "no-store" } }
-    );
+  // Google occasionally throttles datacenter IPs with a temporary HTTP 503.
+  // Retry up to 3 times with a short gap — in practice the 2nd/3rd attempt
+  // almost always succeeds, which keeps the site's LIVE badge reliable.
+  let resp = null;
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      resp = await fetch(rssUrl, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
+          Accept: "application/rss+xml, application/xml, text/xml",
+        },
+        cf: { cacheTtl: 240 },
+      });
+      if (resp.ok) break;
+      lastError = new Error("Google News returned HTTP " + resp.status);
+      if (resp.status !== 503 && resp.status !== 429 && resp.status !== 502) break;
+    } catch (e) {
+      resp = null;
+      lastError = e;
+    }
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
   }
 
-  if (!resp.ok) {
+  if (!resp || !resp.ok) {
     return Response.json(
-      { error: "Google News returned HTTP " + resp.status },
+      {
+        error: "Could not reach Google News after retries",
+        detail: String(lastError || "unknown error"),
+      },
       { status: 502, headers: { "Cache-Control": "no-store" } }
     );
   }
