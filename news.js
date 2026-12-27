@@ -143,6 +143,42 @@ export async function onRequestGet(context) {
     }
   }
 
+  // Last resort: retry with a simplified query — long stock queries
+  // ("XYZ share news India") sometimes return nothing or throttle harder.
+  if (!items.length) {
+    const simpleQ = q.replace(/\s+(share|news|price|India|NSE|BSE)\b.*$/i, "").trim();
+    if (simpleQ && simpleQ !== q) {
+      const H = {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
+        Accept: "application/rss+xml, application/xml, text/xml",
+      };
+      try {
+        const sUrl =
+          "https://news.google.com/rss/search?" +
+          new URLSearchParams({ q: simpleQ, hl: "en-IN", gl: "IN", ceid: "IN:en" }).toString();
+        const sr = await fetch(sUrl, { headers: H, cf: { cacheTtl: 240 } });
+        if (sr.ok) {
+          const si = parseRss(await sr.text(), limit);
+          if (si.length) { items = si; sourceName = "Google News (India)"; }
+        }
+      } catch (e) { lastError = e; }
+      if (!items.length) {
+        try {
+          const sbUrl =
+            "https://www.bing.com/news/search?" +
+            new URLSearchParams({ q: simpleQ, format: "rss", mkt: "en-IN" }).toString();
+          const sbr = await fetch(sbUrl, { headers: H, cf: { cacheTtl: 240 } });
+          if (sbr.ok) {
+            const si = parseRss(await sbr.text(), limit);
+            si.forEach((it) => { if (!it.source) it.source = "Bing News"; });
+            if (si.length) { items = si; sourceName = "Bing News (fallback)"; }
+          }
+        } catch (e) { lastError = e; }
+      }
+    }
+  }
+
   if (!items.length) {
     return Response.json(
       {

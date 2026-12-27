@@ -94,6 +94,13 @@
   .nitem:hover .hd{color:#cfe6ff}
   .skel{margin:12px 10px;height:64px;border-radius:10px;background:linear-gradient(90deg,#101f38 25%,#182c4d 50%,#101f38 75%);background-size:200% 100%;animation:sh 1.2s infinite}
   @keyframes sh{to{background-position:-200% 0}}
+  .stock-section{background:linear-gradient(180deg,#122540,#0e1a30);border:1px solid #2a4a7a;border-radius:var(--radius);padding:18px;margin-bottom:20px}
+  .stock-section .ss-head h2{margin:0 0 6px;font-size:20px}
+  .stock-section .ss-head p{margin:0;color:var(--muted);font-size:14px;max-width:840px}
+  .stock-search.big{margin-top:13px}
+  .stock-search.big input{padding:13px 18px;font-size:16px}
+  .stock-search.big .btn{padding:12px 20px;font-size:15px;white-space:nowrap}
+  .stock-section .ex-chip{font-size:12.5px;padding:5px 12px}
   .stock-search{display:flex;gap:8px;margin-top:11px}
   .stock-search input{flex:1;min-width:0;background:#0b1730;border:1px solid var(--border);border-radius:999px;color:var(--text);padding:9px 14px;font-size:14px;outline:none}
   .stock-search input:focus{border-color:var(--green)}
@@ -138,8 +145,20 @@
       <select id="cat" aria-label="Filter by category"></select>
       <span class="count" id="count"></span>
     </div>
-    <div class="how">How to use: pick a sector card for sector news, or tap a stock chip (e.g. <b>TCS</b>) for that company's news. “ScanX” opens the same index/stock on Dhan's screener; “Factsheet” opens the official NSE document. Right panel ke stock-search box se **koi bhi NSE/BSE listed stock** (ticker ya company naam) ki news bhi dekh sakte ho.</div>
+    <div class="how">How to use: pick a sector card for sector news, or tap a stock chip (e.g. <b>TCS</b>) for that company's news. “ScanX” opens the same index/stock on Dhan's screener; “Factsheet” opens the official NSE document. Upar diye gaye alag <b>Stock News section</b> se koi bhi NSE/BSE listed stock (ticker ya company naam) ki news bhi dekh sakte ho.</div>
   </div>
+
+  <section class="stock-section" id="stockSection">
+    <div class="ss-head">
+      <h2>🔍 Stock News — NSE / BSE Listed Stocks</h2>
+      <p>Sector ke alava <b>koi bhi listed stock</b> search karo — ticker likho (<b>RELIANCE, TCS, ETERNAL</b>) ya company naam (<b>Tata Steel, Zomato, HDFC Bank</b>). Uski live news right-side panel me aayegi, saath me usi stock ke <b>ScanX / NSE / BSE</b> links milenge.</p>
+    </div>
+    <div class="stock-search big">
+      <input id="stockQ" type="text" placeholder="Stock ka naam ya ticker likho… e.g. RELIANCE, TCS, Tata Steel" autocomplete="off">
+      <button class="btn primary" id="stockGo" type="button">📰 Stock News</button>
+    </div>
+    <div class="stock-examples" id="stockExamples"><span>Popular stocks:</span></div>
+  </section>
 
   <div class="layout">
     <main>
@@ -154,11 +173,6 @@
           <span class="np-mode wait" id="npMode">LOADING</span>
         </div>
         <div class="np-meta" id="npMeta">Pick a sector or stock…</div>
-        <div class="stock-search">
-          <input id="stockQ" type="text" placeholder="Any NSE/BSE stock — ticker or name (e.g. Raymond, ETERNAL)" autocomplete="off">
-          <button class="btn primary sm" id="stockGo" type="button">Stock News</button>
-        </div>
-        <div class="stock-examples" id="stockExamples"><span>Try:</span></div>
       </div>
       <div class="np-list" id="npList"></div>
       <div class="np-note" id="npNote">Headlines are fetched from Google News (India) through the site's Cloudflare Function (<code>/api/news</code>). Always open the article at the publisher for the full story.</div>
@@ -456,11 +470,11 @@ function stockSearch(term){
   term = (term || "").trim(); if(!term) return;
   const tickerGuess = /^[A-Za-z0-9&.\-]{2,15}$/.test(term) ? term.toUpperCase() : null;
   setActive(null);
-  loadNews(term.toUpperCase(), term + " share news India NSE BSE", null, tickerGuess, term);
+  loadNews(term.toUpperCase(), term + " share news India", null, tickerGuess, term);
 }
 if(stockGo) stockGo.addEventListener("click", ()=>stockSearch(stockQ.value));
 if(stockQ) stockQ.addEventListener("keydown", e=>{ if(e.key === "Enter") stockSearch(stockQ.value); });
-["RELIANCE","TCS","SBIN","INFY","ETERNAL","TATAMOTORS"].forEach(t=>{
+["RELIANCE","TCS","INFY","SBIN","HDFCBANK","ETERNAL","TATAMOTORS","TATASTEEL","DLF","ITC","ADANIPORTS","BEL"].forEach(t=>{
   const b = el("button","ex-chip",t); b.type = "button";
   b.addEventListener("click", ()=>{ if(stockQ) stockQ.value = t; stockSearch(t); });
   if(stockExamples) stockExamples.appendChild(b);
