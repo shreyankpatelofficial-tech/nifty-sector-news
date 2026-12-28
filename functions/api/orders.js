@@ -1,17 +1,21 @@
 /**
- * Cloudflare Pages Function — GET /api/orders?limit=<n>
+ * Cloudflare Pages Function — GET /api/orders
  *
- * Latest company announcements from the exchanges, with order-related
- * filings first. Sources, in order:
- *   1. NSE corporate-announcements JSON API (with cookie handshake)
- *   2. NSE official announcements RSS (fallback)
- *   3. BSE announcements API (best effort — BSE bot protection often 403s
- *      datacenter IPs; failures here are ignored gracefully)
+ * Latest company announcements from the exchanges, orders first.
+ * Params:
+ *   limit      max items to return (default 40, max 200)
+ *   type=order only "orders received / contract" filings
+ *   from_date/to_date  DD-MM-YYYY range (default: last 7 days, IST)
+ *
+ * Sources, in order:
+ *   1. NSE corporate-announcements JSON API (cookie handshake, date range)
+ *   2. NSE official announcements RSS (fallback, latest only)
+ *   3. BSE announcements API (best effort — often bot-blocked, ignored if so)
  *   4. Dhan ScanX "Orders & Deals" news (fallback so the page never blanks)
  *
- * Response: { source, fetchedAt, items: [{ticker, company, exchange, type,
- *             subject, summary, pdfUrl, sourceUrl, date}] }
- * Edge-cached for 5 minutes. No API key; this is your own function.
+ * For the top order filings the function also tries to extract the order
+ * value/details from the announcement PDF text (bounded, best effort) and
+ * returns it as `detail`. Edge-cached 5 minutes. No API key needed.
  */
 
 const UA =
@@ -40,8 +44,28 @@ function cleanText(s) {
     .trim();
 }
 
-// ---------- Source 1: NSE JSON API (cookie handshake, like the NSE website) ----------
-async function fetchNseApi() {
+// IST date helpers (DDMMYYYY for BSE, DD-MM-YYYY for NSE)
+function istParts(offsetDays) {
+  const d = new Date(Date.now() - offsetDays * 864e5);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+  return parts.split("-"); // [YYYY, MM, DD]
+}
+function istDMY(offsetDays) {
+  const [y, mo, dd] = istParts(offsetDays);
+  return dd + mo + y;
+}
+function istDash(offsetDays) {
+  const [y, mo, dd] = istParts(offsetDays);
+  return dd + "-" + mo + "-" + y;
+}
+
+// ---------- Source 1: NSE JSON API (cookie handshake + date range) ----------
+async function fetchNseApi(fromDate, toDate) {
   let cookie = "";
   try {
     const home = await fetch("https://www.nseindia.com/", { headers: { "User-Agent": UA } });
@@ -56,24 +80,24 @@ async function fetchNseApi() {
     /* cookie handshake is best-effort */
   }
 
-  const resp = await fetch(
-    "https://www.nseindia.com/api/corporate-announcements?index=equities",
-    {
-      headers: {
-        "User-Agent": UA,
-        Referer: "https://www.nseindia.com/companies-listing/corporate-filings-announcements",
-        Accept: "application/json, text/plain, */*",
-        ...(cookie ? { Cookie: cookie } : {}),
-      },
-    }
-  );
+  let apiUrl = "https://www.nseindia.com/api/corporate-announcements?index=equities";
+  if (fromDate && toDate) apiUrl += "&from_date=" + fromDate + "&to_date=" + toDate;
+
+  const resp = await fetch(apiUrl, {
+    headers: {
+      "User-Agent": UA,
+      Referer: "https://www.nseindia.com/companies-listing/corporate-filings-announcements",
+      Accept: "application/json, text/plain, */*",
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
+  });
   if (!resp.ok) throw new Error("NSE API HTTP " + resp.status);
 
   const arr = await resp.json();
   if (!Array.isArray(arr)) throw new Error("NSE API bad shape");
   return arr.map((r) => {
     const subject = cleanText(r.desc || "Announcement");
-    const summary = cleanText(r.attchmntText || "").slice(0, 260);
+    const summary = cleanText(r.attchmntText || "");
     const sym = r.symbol || "";
     return {
       ticker: sym,
@@ -81,7 +105,7 @@ async function fetchNseApi() {
       exchange: "NSE",
       type: classify(subject, summary),
       subject,
-      summary,
+      summary: summary.slice(0, 600),
       pdfUrl: r.attchmntFile || "",
       sourceUrl: sym
         ? "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=" +
@@ -118,7 +142,7 @@ async function fetchNseRss() {
       exchange: "NSE",
       type: classify(subject, summary),
       subject,
-      summary: summary.slice(0, 260),
+      summary: summary.slice(0, 600),
       pdfUrl: /\.pdf($|\?)/i.test(link) ? link : "",
       sourceUrl: link || "https://www.nseindia.com/companies-listing/corporate-filings-announcements",
       date: tag("pubDate"),
@@ -127,26 +151,14 @@ async function fetchNseRss() {
 }
 
 // ---------- Source 3: BSE announcements API (best effort) ----------
-function istDate(offsetDays) {
-  const d = new Date(Date.now() - offsetDays * 864e5);
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
-  const [y, mo, dd] = parts.split("-");
-  return dd + mo + y; // DDMMYYYY
-}
-
-async function fetchBse() {
+async function fetchBse(fromDash, toDash) {
   const params = new URLSearchParams({
     pageno: "1",
     strCat: "-1",
-    strPrevDate: istDate(3),
+    strPrevDate: (fromDash || istDash(3)).replace(/-/g, ""),
     strScrip: "",
     strSearch: "P",
-    strToDate: istDate(0),
+    strToDate: (toDash || istDash(0)).replace(/-/g, ""),
     strType: "C",
     subcategory: "-1",
   });
@@ -174,7 +186,7 @@ async function fetchBse() {
     );
     const summary = cleanText(
       pick(r, ["DETAIL", "HEADLINE", "attchmntText", "MORE"]) || subject
-    ).slice(0, 260);
+    ).slice(0, 600);
     const attach = pick(r, ["ATTACHMENTNAME", "ATTACHMENT", "ATTACHMENT_NAME", "PDF_LINK"]);
     const pdfUrl = attach
       ? attach.startsWith("http")
@@ -245,7 +257,7 @@ async function fetchScanxOrders(limit) {
       exchange: "ScanX",
       type: "order",
       subject: title,
-      summary: "ScanX Orders & Deals coverage — poori details aur related order updates article me dekho.",
+      summary: "ScanX Orders & Deals coverage — poori details article me dekho.",
       pdfUrl: "",
       sourceUrl: href.startsWith("http") ? href : "https://scanx.trade" + href,
       date: time,
@@ -254,11 +266,98 @@ async function fetchScanxOrders(limit) {
   return items;
 }
 
+// ---------- PDF order-detail extraction (best effort, bounded) ----------
+function bytesToLatin1(bytes) {
+  let s = "";
+  const CH = 8192;
+  for (let i = 0; i < bytes.length; i += CH) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  }
+  return s;
+}
+
+function unescapePdfText(s) {
+  return (s || "")
+    .replace(/\\([()\\])/g, "$1")
+    .replace(/\\r/g, " ")
+    .replace(/\\n/g, " ")
+    .replace(/\\[0-7]{1,3}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function pdfRawText(buf) {
+  const whole = bytesToLatin1(new Uint8Array(buf));
+  const streams = [...whole.matchAll(/stream\r?\n([\s\S]*?)endstream/g)];
+  let out = "";
+  for (const sm of streams.slice(0, 14)) {
+    let txt = sm[1];
+    try {
+      const bin = new Uint8Array(sm[1].length);
+      for (let i = 0; i < bin.length; i++) bin[i] = sm[1].charCodeAt(i) & 255;
+      const ds = new DecompressionStream("deflate");
+      const ab = await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
+      txt = bytesToLatin1(new Uint8Array(ab));
+    } catch (e) {
+      /* uncompressed or unsupported stream — use raw text */
+    }
+    const lits = [...txt.matchAll(/\(((?:\\.|[^\\()])*)\)\s*(?:Tj|'|")/g)].map((x) => x[1]);
+    const arrays = [...txt.matchAll(/\[((?:[^\[\]]|\([^)]*\))*)\]\s*TJ/g)].map((x) =>
+      [...x[1].matchAll(/\(((?:\\.|[^\\()])*)\)/g)].map((y) => y[1]).join("")
+    );
+    out += [...lits, ...arrays].join(" ") + " ";
+    if (out.length > 9000) break;
+  }
+  return unescapePdfText(out);
+}
+
+async function extractOrderDetail(pdfUrl) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7000);
+  try {
+    const resp = await fetch(pdfUrl, {
+      headers: { "User-Agent": UA },
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (!resp.ok) return "";
+    const buf = await resp.arrayBuffer();
+    if (!buf || buf.byteLength > 3000000) return "";
+    const text = await pdfRawText(buf);
+    if (text.length < 60) return "";
+
+    // Prefer a snippet that carries money/order facts.
+    const money = text.match(
+      /[^.]{0,80}(?:₹|Rs\.?\s|INR\s|USD\s)[^.]{0,180}(?:crore|lakh|million|billion|order|contract)[^.]{0,80}/i
+    );
+    if (money) return money[0].trim().slice(0, 340);
+    const kw = text.search(/work order|purchase order|order worth|bagged|letter of intent/i);
+    if (kw >= 0) {
+      const start = Math.max(0, kw - 120);
+      return text.slice(start, start + 340).trim();
+    }
+    return "";
+  } catch (e) {
+    clearTimeout(timer);
+    return "";
+  }
+}
+
 export async function onRequestGet(context) {
   const { request } = context;
   const url = new URL(request.url);
+
   const rawLimit = parseInt(url.searchParams.get("limit") || "40", 10);
-  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 60) : 40;
+  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 200) : 40;
+  const typeOnly = (url.searchParams.get("type") || "").toLowerCase() === "order";
+
+  const dateOk = (s) => /^\d{2}-\d{2}-\d{4}$/.test(s || "");
+  let fromDate = url.searchParams.get("from_date") || "";
+  let toDate = url.searchParams.get("to_date") || "";
+  if (!dateOk(fromDate) || !dateOk(toDate)) {
+    fromDate = istDash(7);
+    toDate = istDash(0);
+  }
 
   const cache = caches.default;
   const cacheKey = new Request(url.toString());
@@ -279,10 +378,13 @@ export async function onRequestGet(context) {
     }
   };
 
-  await tryPush("NSE", fetchNseApi);
+  await tryPush("NSE", () => fetchNseApi(fromDate, toDate));
+  if (!items.length) await tryPush("NSE (latest)", () => fetchNseApi(null, null));
   if (!items.length) await tryPush("NSE RSS", fetchNseRss);
-  await tryPush("BSE", fetchBse);
+  await tryPush("BSE", () => fetchBse(fromDate, toDate));
   if (items.length < 5) await tryPush("ScanX", () => fetchScanxOrders(12));
+
+  if (typeOnly) items = items.filter((i) => i.type === "order");
 
   if (!items.length) {
     return Response.json(
@@ -305,11 +407,29 @@ export async function onRequestGet(context) {
     if (ao !== bo) return ao - bo;
     return parseDate(b.date) - parseDate(a.date);
   });
+
+  // Enrich top order filings with PDF-extracted details (bounded best effort).
+  let enriched = 0;
+  for (const it of items) {
+    if (enriched >= 5) break;
+    if (it.type !== "order" || !it.pdfUrl) continue;
+    try {
+      const d = await extractOrderDetail(it.pdfUrl);
+      if (d) {
+        it.detail = d;
+        enriched++;
+      }
+    } catch (e) {
+      /* keep summary-only */
+    }
+  }
+
   items = items.slice(0, limit);
 
   const out = Response.json(
     {
       source: sourcesUsed.join(" + ") || "Exchanges",
+      range: { from: fromDate, to: toDate },
       fetchedAt: new Date().toISOString(),
       items,
     },
