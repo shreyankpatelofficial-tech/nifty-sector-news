@@ -145,6 +145,19 @@
   .ord-summary{color:var(--muted);font-size:13.5px;margin-top:5px}
   .ord-detail{color:#baf0d2;background:#0f2e1c;border:1px solid #1f7a4a;border-radius:10px;padding:9px 11px}
   .ord-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+  .res-chip{cursor:pointer;background:#0d1a30;border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600}
+  .res-chip.active{background:var(--green-d);border-color:#1f7a4a;color:#baf0d2}
+  .res-day-head{display:flex;align-items:center;gap:10px;margin:18px 0 9px;font-size:15px;font-weight:800;flex-wrap:wrap}
+  .res-day-head .rel{font-size:11px;font-weight:700;color:#8be0b0;background:#0f2e1c;border:1px solid #1f7a4a;border-radius:999px;padding:3px 9px;text-transform:uppercase;letter-spacing:.05em}
+  .res-card{display:flex;flex-wrap:wrap;gap:11px;align-items:center;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:9px}
+  .res-datebox{text-align:center;background:#0b1730;border:1px solid var(--border);border-radius:10px;padding:7px 10px;min-width:56px}
+  .res-datebox .rd-day{font-size:19px;font-weight:800;line-height:1}
+  .res-datebox .rd-mon{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .res-main{flex:1 1 260px;min-width:0}
+  .res-co{font-weight:700;font-size:15px}
+  .res-co .tk{font-family:ui-monospace,Menlo,Consolas,monospace;color:#8be0b0;font-weight:600}
+  .res-purpose{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .res-actions{display:flex;flex-wrap:wrap;gap:6px}
   .stock-section{background:linear-gradient(180deg,#122540,#0e1a30);border:1px solid #2a4a7a;border-radius:var(--radius);padding:18px;margin-bottom:20px}
   .stock-section .ss-head h2{margin:0 0 6px;font-size:20px}
   .stock-section .ss-head p{margin:0;color:var(--muted);font-size:14px;max-width:840px}
@@ -189,6 +202,7 @@
     <div class="page-nav">
       <button class="page-tab active" id="navHome" type="button">🏠 Home | Sectors</button>
       <button class="page-tab" id="navOrders" type="button">📑 Orders &amp; Notices</button>
+      <button class="page-tab" id="navResults" type="button">📅 Upcoming Results</button>
     </div>
 
     <div class="snapshot" id="snapshot"></div>
@@ -291,6 +305,30 @@
     </div>
     <div class="empty hidden" id="ordEmpty">Is filter me kuch nahi mila. Dusra filter ya search try karo.</div>
     <p style="color:var(--faint);font-size:12px;margin-top:14px">PDF aur details official exchange filing se link hain (NSE/BSE). Summary filing ke subject/text se li gayi hai — poori details ke liye PDF zaroor kholo. Ye page sirf jaankari ke liye hai, investment advice nahi.</p>
+  </section>
+
+  <section id="resultsPage" class="hidden">
+    <div class="ord-head">
+      <div>
+        <h2>📅 Upcoming Results Calendar</h2>
+        <p>Kon si company ka result kis date par hai — NSE board-meeting calendar se live. Upar ke tabs se <b>Aaj / Is Hafte / Is Mahine</b> dekho, aur har company ke saath uski <b>news, Twitter (X), Reddit aur YouTube</b> par chal rahi baat-cheet dekhne ke links bhi hain.</p>
+      </div>
+      <span class="np-mode sample" id="resMode">LOADING</span>
+    </div>
+    <div id="resMeta" style="font-size:12.5px;color:var(--muted);margin-bottom:12px">Results calendar load ho raha hai…</div>
+    <div class="ord-controls">
+      <label class="ord-search">🔎<input id="resSearch" type="search" placeholder="Company ya ticker search karo… e.g. TCS, PAKKA, Bharat Bijlee" autocomplete="off"></label>
+      <button class="res-chip" data-range="today" type="button">Aaj</button>
+      <button class="res-chip" data-range="week" type="button">Is Hafte</button>
+      <button class="res-chip active" data-range="month" type="button">Is Mahine</button>
+      <button class="res-chip" data-range="all" type="button">Agle 35 Din</button>
+      <button class="res-chip active" id="resOnlyBtn" type="button">Sirf Results</button>
+      <button class="btn primary sm" id="resRefresh" type="button">↻ Refresh</button>
+    </div>
+    <div id="resList"></div>
+    <div class="empty hidden" id="resEmpty">Is selection me koi meeting nahi mili. Dusra time-range, search ya "Sirf Results" band karke try karo.</div>
+    <div style="text-align:center;margin-top:14px"><button class="btn" id="resMore" type="button" style="display:none">Aur dikhao</button></div>
+    <p style="color:var(--faint);font-size:12px;margin-top:14px">Dates NSE board-meeting calendar se hain — meeting date par hi results approve hote hain, final result filing company ki exchange announcement me milti hai (PDF card se khol sakte ho). Twitter/Reddit/YouTube links us company ke naam se un platforms par search kholte hain. Ye calendar jaankari ke liye hai, investment advice nahi.</p>
   </section>
 
   <footer>
@@ -729,28 +767,184 @@ setInterval(()=>{
 }, 6000);
 
 
+
+/* ============ UPCOMING RESULTS PAGE ============ */
+const RESULTS_SEED = [{"ticker": "HIMATSEIDE", "company": "Himatsingka Seide Limited", "date": "2026-12-28", "dateDisplay": "28-Dec-2026", "purpose": "Board Meeting Intimation", "isResult": false, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_191_WebXMLFile_20261222_152940079.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=HIMATSEIDE"}, {"ticker": "IRCTC", "company": "Indian Railway Catering And Tourism Corporation Limited", "date": "2026-12-28", "dateDisplay": "28-Dec-2026", "purpose": "Board Meeting Intimation", "isResult": false, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_17586_WebXMLFile_20261221_191758189.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=IRCTC"}, {"ticker": "SILGO", "company": "Silgo Retail Limited", "date": "2026-12-28", "dateDisplay": "28-Dec-2026", "purpose": "Board Meeting Intimation", "isResult": false, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_16785_WebXMLFile_20261221_175018773.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=SILGO"}, {"ticker": "VIVIMEDLAB", "company": "Vivimed Labs Limited", "date": "2026-12-28", "dateDisplay": "28-Dec-2026", "purpose": "VIVIMED LABS LIMITED has informed the Exchange about Board Meeting to be held on 28-Dec-2026 to inter-alia consider and approve the Unaudited Financial results of the Company for the Quarterly ended J", "isResult": true, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_2315_WebXMLFile_20261222_135600839.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=VIVIMEDLAB"}, {"ticker": "GTECJAINX", "company": "G-TEC JAINX EDUCATION LIMITED", "date": "2026-12-29", "dateDisplay": "29-Dec-2026", "purpose": "Board Meeting Intimation", "isResult": false, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_15394_WebXMLFile_20261225_183925470.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=GTECJAINX"}, {"ticker": "GOODLUCK", "company": "Goodluck India Limited", "date": "2026-12-30", "dateDisplay": "30-Dec-2026", "purpose": "Board Meeting Intimation", "isResult": false, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_11300_WebXMLFile_20261226_234754971.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=GOODLUCK"}, {"ticker": "MILEGEARS", "company": "Milestone Gears Limited", "date": "2026-12-30", "dateDisplay": "30-Dec-2026", "purpose": "MILESTONE GEARS LIMITED has informed the Exchange about Board Meeting to be held on 30-Dec-2026 to consider and approve the Half Yearly Unaudited Financial results of the Company for the period ended ", "isResult": true, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_27332_WebXMLFile_20261219_175620692.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=MILEGEARS"}, {"ticker": "MMP", "company": "MMP Industries Limited", "date": "2026-12-30", "dateDisplay": "30-Dec-2026", "purpose": "Board Meeting Intimation", "isResult": false, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_16079_WebXMLFile_20261222_183936653.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=MMP"}, {"ticker": "MONEYBOXX", "company": "Moneyboxx Finance Limited", "date": "2026-12-30", "dateDisplay": "30-Dec-2026", "purpose": "Board Meeting Intimation", "isResult": false, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_26305_WebXMLFile_20261224_221452816.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=MONEYBOXX"}, {"ticker": "MONOMARK", "company": "Monomark Engineering (India) Limited", "date": "2026-12-30", "dateDisplay": "30-Dec-2026", "purpose": "Monomark Engineering (India) Limited has informed the Exchange about Board Meeting to be held on 30-Dec-2026 to inter-alia consider and approve the Unaudited Financial results of the Company for the H", "isResult": true, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_28278_WebXMLFile_20261225_150756289.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=MONOMARK"}, {"ticker": "SUPREMEINF", "company": "Supreme Infrastructure India Limited", "date": "2026-12-30", "dateDisplay": "30-Dec-2026", "purpose": "Other business matters", "isResult": false, "pdfUrl": "https://nsearchives.nseindia.in/corporate/SUPREMEINF_24122026171323_BM_Intimation__2_.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=SUPREMEINF"}, {"ticker": "TECILCHEM", "company": "TECIL Chemicals and Hydro Power Limited", "date": "2026-12-30", "dateDisplay": "30-Dec-2026", "purpose": "Board Meeting Intimation", "isResult": false, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_578_WebXMLFile_20261222_194608900.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=TECILCHEM"}, {"ticker": "UJINPHARMA", "company": "Ujin Pharma Limited", "date": "2026-12-30", "dateDisplay": "30-Dec-2026", "purpose": "UJIN PHARMA LIMITED has informed the Exchange about Board Meeting to be held on 30-Dec-2026 to inter-alia consider and approve the Unaudited Financial results of the Company for the Quarterly ended Se", "isResult": true, "pdfUrl": "https://nsearchives.nseindia.in/corporate/xbrl/PRIOR_INTIMATION_28802_WebXMLFile_20261224_175235681.xml", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=UJINPHARMA"}, {"ticker": "YESBANK", "company": "Yes Bank Limited", "date": "2026-12-30", "dateDisplay": "30-Dec-2026", "purpose": "Fund Raising", "isResult": false, "pdfUrl": "https://nsearchives.nseindia.in/corporate/YESBANK_27122026152245_SE_Intimation_Reg_29_disclosure.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-board-meetings?symbol=YESBANK"}];
+let resItems = [], resRange = "month", resOnlyResults = true, resShow = 120, resLoading = false;
+const resList = $("#resList"), resEmpty = $("#resEmpty"), resMode = $("#resMode"), resMeta = $("#resMeta"), resSearch = $("#resSearch"), resMoreBtn = $("#resMore");
+
+function resBadge(live){
+  if(!resMode) return;
+  resMode.className = "np-mode " + (live ? "live" : "sample");
+  resMode.textContent = live ? "● LIVE" : "SAMPLE";
+}
+function todayISO(){
+  return new Date().toLocaleDateString("en-CA", {timeZone: "Asia/Kolkata"});
+}
+function addDaysISO(iso, n){
+  const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n);
+  const p = x => String(x).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function relLabel(iso){
+  const t = todayISO();
+  if(iso === t) return "Aaj";
+  if(iso === addDaysISO(t, 1)) return "Kal";
+  const diff = Math.round((new Date(iso + "T00:00:00") - new Date(t + "T00:00:00")) / 864e5);
+  if(diff > 0 && diff <= 31) return "in " + diff + " day" + (diff === 1 ? "" : "s");
+  return "";
+}
+function fmtDay(iso){
+  return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", {weekday: "short", day: "numeric", month: "short", year: "numeric"});
+}
+function socialLinks(it){
+  const name = it.company || it.ticker || "company";
+  const q = encodeURIComponent(name + " " + (it.ticker || "") + " results");
+  return [
+    ["𝕏 Twitter", "https://x.com/search?q=" + q],
+    ["Reddit", "https://www.reddit.com/r/IndiaInvestments/search/?q=" + q + "&restrict_sr=1"],
+    ["YouTube", "https://www.youtube.com/results?search_query=" + q],
+  ];
+}
+function renderResults(){
+  const term = norm(resSearch ? resSearch.value : "");
+  const t = todayISO();
+  const upto = resRange === "today" ? t : resRange === "week" ? addDaysISO(t, 7) : resRange === "month" ? addDaysISO(t, 31) : "9999-12-31";
+  let list = resItems.filter(it=>{
+    if(it.date && it.date < t) return false;
+    if(it.date && it.date > upto) return false;
+    if(resOnlyResults && !it.isResult) return false;
+    if(term && !norm((it.company || "") + " " + (it.ticker || "") + " " + (it.purpose || "")).includes(term)) return false;
+    return true;
+  });
+  list.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const total = list.length;
+  list = list.slice(0, resShow);
+  resList.textContent = "";
+  let lastDay = "";
+  list.forEach(it=>{
+    if(it.date !== lastDay){
+      lastDay = it.date;
+      const hd = el("div","res-day-head");
+      hd.appendChild(el("span", null, fmtDay(it.date)));
+      const rel = relLabel(it.date);
+      if(rel) hd.appendChild(el("span","rel", rel));
+      resList.appendChild(hd);
+    }
+    const card = el("div","res-card");
+    const db = el("div","res-datebox");
+    const d = new Date(it.date + "T00:00:00");
+    db.appendChild(el("div","rd-day", String(d.getDate())));
+    db.appendChild(el("div","rd-mon", d.toLocaleDateString("en-IN", {month: "short"})));
+    card.appendChild(db);
+    const main = el("div","res-main");
+    const co = el("div","res-co");
+    co.appendChild(document.createTextNode(it.company || it.ticker || "Company"));
+    if(it.ticker) co.appendChild(el("span","tk", " · " + it.ticker));
+    main.appendChild(co);
+    if(it.purpose) main.appendChild(el("div","res-purpose", it.purpose));
+    card.appendChild(main);
+    const acts = el("div","res-actions");
+    const newsBtn = el("button","btn sm primary","📰 News"); newsBtn.type = "button";
+    newsBtn.addEventListener("click", ()=>{
+      showPage("home"); setActive(null);
+      const nm = it.company || it.ticker || "company";
+      loadNews(nm + (it.ticker ? " (" + it.ticker + ")" : ""), nm + " results news India", null, it.ticker || null, nm);
+    });
+    acts.appendChild(newsBtn);
+    socialLinks(it).forEach(([label, url])=>{
+      const a = el("a","btn sm",label); a.href = url; a.target = "_blank"; a.rel = "noopener"; acts.appendChild(a);
+    });
+    if(it.pdfUrl){ const pdf = el("a","btn sm","📄 PDF"); pdf.href = it.pdfUrl; pdf.target = "_blank"; pdf.rel = "noopener"; acts.appendChild(pdf); }
+    card.appendChild(acts);
+    resList.appendChild(card);
+  });
+  resEmpty.classList.toggle("hidden", total > 0);
+  if(resMoreBtn){
+    resMoreBtn.style.display = total > resShow ? "" : "none";
+    resMoreBtn.textContent = "Aur dikhao (" + total + " me se " + Math.min(resShow, total) + " dikh rahe hain)";
+  }
+}
+async function loadResults(silent){
+  if(resLoading) return; resLoading = true;
+  if(!silent && !resItems.length){
+    resList.textContent = "";
+    for(let i = 0; i < 5; i++){ const s = el("div","sx-skel"); s.style.height = "84px"; resList.appendChild(s); }
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), 35000);
+  try{
+    const res = await fetch("/api/results?days=35", {signal: ctrl.signal, headers:{"Accept":"application/json"}});
+    clearTimeout(timer);
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    if(!data.items || !data.items.length) throw new Error("empty");
+    resItems = data.items; resLoaded = true; resBadge(true);
+    const nRes = resItems.filter(i=>i.isResult).length;
+    if(resMeta) resMeta.textContent = "LIVE \u2022 " + resItems.length + " upcoming board meetings (" + nRes + " results wali) \u2022 updated " + new Date(data.fetchedAt || Date.now()).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}) + " \u2022 source: " + (data.source || "NSE");
+    renderResults();
+  }catch(err){
+    clearTimeout(timer);
+    if(!resItems.length) resItems = RESULTS_SEED;
+    resBadge(false);
+    if(resMeta) resMeta.textContent = "Sample calendar \u2014 LIVE dates Cloudflare deploy par NSE se aayenge. Refresh dabao.";
+    renderResults();
+  }
+  resLoading = false;
+}
+document.querySelectorAll(".res-chip[data-range]").forEach(ch=>{
+  ch.addEventListener("click", ()=>{
+    resRange = ch.dataset.range; resShow = 120;
+    document.querySelectorAll(".res-chip[data-range]").forEach(x=>x.classList.toggle("active", x === ch));
+    renderResults();
+  });
+});
+const resOnlyBtn = $("#resOnlyBtn");
+if(resOnlyBtn) resOnlyBtn.addEventListener("click", ()=>{
+  resOnlyResults = !resOnlyResults; resShow = 120;
+  resOnlyBtn.classList.toggle("active", resOnlyResults);
+  renderResults();
+});
+if(resSearch) resSearch.addEventListener("input", ()=>{ resShow = 120; renderResults(); });
+if(resMoreBtn) resMoreBtn.addEventListener("click", ()=>{ resShow += 120; renderResults(); });
+const resRefreshBtn = $("#resRefresh");
+if(resRefreshBtn) resRefreshBtn.addEventListener("click", ()=>loadResults(false));
+setInterval(()=>{ if(resPageActive && !document.hidden) loadResults(true); }, 1800000); /* 30 min */
+
 /* ============ ORDERS & NOTICES PAGE ============ */
 const ORDERS_SEED = [{"ticker": "ANNU", "company": "Annu Projects Limited", "exchange": "NSE", "type": "order", "subject": "Bagging/Receiving of orders/contracts", "summary": "Annu Projects Limited has informed the Exchange about Bagging/Receiving of orders/contracts", "pdfUrl": "https://nsearchives.nseindia.in/corporate/ANNU2025_27122026185236_ssLOABuidcoAPL.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=ANNU&tabIndex=equity", "date": "27-Dec-2026 18:53:06"}, {"ticker": "PIGL", "company": "Power & Instrumentation (Gujarat) Limited", "exchange": "NSE", "type": "notice", "subject": "Trading Window", "summary": "Power & Instrumentation (Gujarat) Limited has informed the Exchange regarding the Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015", "pdfUrl": "https://nsearchives.nseindia.in/corporate/PIGL_28122026005631_Closure_of_trading_window_SD.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=PIGL&tabIndex=equity", "date": "28-Dec-2026 00:56:46"}, {"ticker": "HUBTOWN", "company": "Hubtown Limited", "exchange": "NSE", "type": "notice", "subject": "Action(s) initiated or orders passed", "summary": "Hubtown Limited has informed the Exchange about Action(s) initiated by Regulatory Authority", "pdfUrl": "https://nsearchives.nseindia.in/corporate/HUBTOWN_28122026001037_Reg3028122026.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=HUBTOWN&tabIndex=equity", "date": "28-Dec-2026 00:11:01"}, {"ticker": "SIRCA", "company": "Sirca Paints India Limited", "exchange": "NSE", "type": "notice", "subject": "Resignation", "summary": "Sirca Paints India Limited has informed the Exchange regarding Resignation of Mr Guido Scappini  as Non- Executive Director of the company w.e.f. December 27, 2026.", "pdfUrl": "https://nsearchives.nseindia.in/corporate/SIRCA_27122026231215_IntimationResignationGuidoscappini.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=SIRCA&tabIndex=equity", "date": "27-Dec-2026 23:13:17"}, {"ticker": "KDDL", "company": "KDDL Limited", "exchange": "NSE", "type": "notice", "subject": "Shareholders meeting", "summary": "KDDL Limited has submitted the Exchange a copy Srutinizers report of  Postal Ballot. Further, the company has informed the Exchange regarding voting results.", "pdfUrl": "https://nsearchives.nseindia.in/corporate/KDDL_27122026224633_PostalBallot.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=KDDL&tabIndex=equity", "date": "27-Dec-2026 22:50:06"}, {"ticker": "AXISBANK", "company": "Axis Bank Limited", "exchange": "NSE", "type": "notice", "subject": "General Updates", "summary": "Axis Bank Limited has informed the Exchange about General Updates", "pdfUrl": "https://nsearchives.nseindia.in/corporate/AXISBANK1_27122026224335_SEIntimation_CyberSecurityIncidentSigned.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=AXISBANK&tabIndex=equity", "date": "27-Dec-2026 22:44:47"}, {"ticker": "PAKKA", "company": "PAKKA LIMITED", "exchange": "NSE", "type": "notice", "subject": "Outcome of Board Meeting", "summary": "PAKKA LIMITED has informed the Exchange regarding Outcome of Board Meeting held on December 26, 2026.", "pdfUrl": "https://nsearchives.nseindia.in/corporate/yashpakka_27122026222133_Pakka_Board_Meeting_Outcome_26122026.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=PAKKA&tabIndex=equity", "date": "27-Dec-2026 22:21:46"}, {"ticker": "SPARC", "company": "Sun Pharma Advanced Research Company Limited", "exchange": "NSE", "type": "notice", "subject": "Shareholders meeting", "summary": "Sun Pharma Advanced Research Company Limited has informed the Exchange regarding Proceedings of Postal Ballot", "pdfUrl": "https://nsearchives.nseindia.in/corporate/SPARC_27122026211045_IntimationSPARC27122026.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=SPARC&tabIndex=equity", "date": "27-Dec-2026 21:10:55"}, {"ticker": "KIRLPNU", "company": "Kirloskar Pneumatic Company Limited", "exchange": "NSE", "type": "notice", "subject": "ESOP/ESOS/ESPS", "summary": "Kirloskar Pneumatic Company Limited has informed the Exchange regarding Allotment of 24600  Shares.", "pdfUrl": "https://nsearchives.nseindia.in/corporate/revatideshpande_27122026203903_Outcome_-_Allotment.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=KIRLPNU&tabIndex=equity", "date": "27-Dec-2026 20:39:47"}, {"ticker": "PNGJL", "company": "P N Gadgil Jewellers Limited", "exchange": "NSE", "type": "notice", "subject": "Updates", "summary": "P N Gadgil Jewellers Limited has informed the Exchange regarding 'Intimation of Store Opening'.", "pdfUrl": "https://nsearchives.nseindia.in/corporate/PNGJEWELLERS_27122026201204_IntimationofStoreOpening_Gomtinagar_Mahanagar.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=PNGJL&tabIndex=equity", "date": "27-Dec-2026 20:12:27"}, {"ticker": "KRONOX", "company": "Kronox Lab Sciences Limited", "exchange": "NSE", "type": "notice", "subject": "Trading Window", "summary": "Kronox Lab Sciences Limited has informed the Exchange regarding the Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015", "pdfUrl": "https://nsearchives.nseindia.in/corporate/KRONOX_27122026195010_TRADING_WINDOW_CLOSURE.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=KRONOX&tabIndex=equity", "date": "27-Dec-2026 19:50:50"}, {"ticker": "MEDPLUS", "company": "Medplus Health Services Limited", "exchange": "NSE", "type": "notice", "subject": "General Updates", "summary": "Update under Regulation 30 read with Para A Part A of Schedule III of SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015", "pdfUrl": "https://nsearchives.nseindia.in/corporate/MEDPLUS_27122026191403_Intimation.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=MEDPLUS&tabIndex=equity", "date": "27-Dec-2026 19:17:42"}, {"ticker": "KHAITANLTD", "company": "Khaitan (India) Limited", "exchange": "NSE", "type": "notice", "subject": "Trading Window", "summary": "Khaitan (India) Limited has informed the Exchange regarding the Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015", "pdfUrl": "https://nsearchives.nseindia.in/corporate/KHAITANLTD_27122026191612_Trading_Window_Closure_Khaitan.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=KHAITANLTD&tabIndex=equity", "date": "27-Dec-2026 19:16:46"}, {"ticker": "RACE", "company": "Race Eco Chain Limited", "exchange": "NSE", "type": "notice", "subject": "Trading Window", "summary": "Race Eco Chain Limited has informed the Exchange regarding the Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015", "pdfUrl": "https://nsearchives.nseindia.in/corporate/RACEECOCHAIN_27122026155834_Trading_Window_Clouser.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=RACE&tabIndex=equity", "date": "27-Dec-2026 15:58:45"}];
 let ordItems = [], ordFilter = "all", ordLoaded = false, ordLoading = false, ordPageActive = false;
+let resLoaded = false, resPageActive = false;
 const ordList = $("#ordList"), ordEmpty = $("#ordEmpty"), ordMode = $("#ordMode"), ordMeta = $("#ordMeta"), ordSearch = $("#ordSearch");
 
 function showPage(pg, setHash = true){
-  const isOrders = pg === "orders";
+  const page = (pg === "orders" || pg === "results") ? pg : "home";
+  const isOrders = page === "orders", isResults = page === "results";
   ["homeControls","stockSection","scanxSection","homeLayout"].forEach(id=>{
-    const e = document.getElementById(id); if(e) e.style.display = isOrders ? "none" : "";
+    const e = document.getElementById(id); if(e) e.style.display = page === "home" ? "" : "none";
   });
   const op = document.getElementById("ordersPage"); if(op) op.classList.toggle("hidden", !isOrders);
-  const nh = $("#navHome"), no = $("#navOrders");
-  if(nh) nh.classList.toggle("active", !isOrders);
+  const rp = document.getElementById("resultsPage"); if(rp) rp.classList.toggle("hidden", !isResults);
+  const nh = $("#navHome"), no = $("#navOrders"), nr = $("#navResults");
+  if(nh) nh.classList.toggle("active", page === "home");
   if(no) no.classList.toggle("active", isOrders);
+  if(nr) nr.classList.toggle("active", isResults);
   ordPageActive = isOrders;
-  if(setHash){ try{ history.replaceState(null, "", isOrders ? "#orders" : "#home"); }catch(e){} }
+  resPageActive = isResults;
+  if(setHash){ try{ history.replaceState(null, "", page === "home" ? "#home" : "#" + page); }catch(e){} }
   window.scrollTo({top: 0, behavior: "smooth"});
   if(isOrders && !ordLoaded) loadOrders(false);
+  if(isResults && !resLoaded) loadResults(false);
+}
+function pageFromHash(){
+  if(location.hash === "#orders") return "orders";
+  if(location.hash === "#results") return "results";
+  return "home";
 }
 if($("#navHome")) $("#navHome").addEventListener("click", ()=>showPage("home"));
 if($("#navOrders")) $("#navOrders").addEventListener("click", ()=>showPage("orders"));
-window.addEventListener("hashchange", ()=>showPage(location.hash === "#orders" ? "orders" : "home", false));
+if($("#navResults")) $("#navResults").addEventListener("click", ()=>showPage("results"));
+window.addEventListener("hashchange", ()=>showPage(pageFromHash(), false));
 
 function ordBadge(live){
   if(!ordMode) return;
@@ -834,7 +1028,7 @@ if(ordSearch) ordSearch.addEventListener("input", renderOrders);
 const ordRefreshBtn = $("#ordRefresh");
 if(ordRefreshBtn) ordRefreshBtn.addEventListener("click", ()=>loadOrders(false));
 
-/* ---- Past orders history: 30-day chunks, up to ~6 months ---- */
+/* ---- Past orders history: 30-day chunks, up to 12 months (1 year) ---- */
 const ordMore = $("#ordMore"), ordRange = $("#ordRange");
 let histWindows = 0, histEnd = null, ordMoreLoading = false;
 function istTodayDate(){
@@ -844,7 +1038,7 @@ function istTodayDate(){
 function fmtDMY(d){ const p = n => String(n).padStart(2, "0"); return p(d.getDate()) + "-" + p(d.getMonth() + 1) + "-" + d.getFullYear(); }
 function addDays(d, n){ const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 async function loadPastOrders(){
-  if(ordMoreLoading || histWindows >= 6) return;
+  if(ordMoreLoading || histWindows >= 12) return;
   ordMoreLoading = true;
   if(ordMore){ ordMore.textContent = "⏳ Past orders load ho rahe hain…"; ordMore.disabled = true; }
   if(!histEnd) histEnd = addDays(istTodayDate(), -7);
@@ -869,8 +1063,8 @@ async function loadPastOrders(){
     if(ordRange) ordRange.textContent = "Ab tak " + fmtDMY(fromD) + " se " + fmtDMY(istTodayDate()) + " tak ke orders (last chunk me +" + added + " orders mile)";
     renderOrders();
     if(ordMore){
-      ordMore.textContent = histWindows >= 6 ? "✅ Poore 6 mahine ka record dikha diya" : "📅 Aur past orders dikhao";
-      ordMore.disabled = histWindows >= 6;
+      ordMore.textContent = histWindows >= 12 ? "✅ Poore 1 saal ka record dikha diya" : "📅 Aur past orders dikhao";
+      ordMore.disabled = histWindows >= 12;
     }
   }catch(err){
     clearTimeout(timer);
@@ -881,7 +1075,7 @@ async function loadPastOrders(){
 }
 if(ordMore) ordMore.addEventListener("click", loadPastOrders);
 setInterval(()=>{ if(ordPageActive && !document.hidden) loadOrders(true); }, 300000); /* 5 min auto-update */
-showPage(location.hash === "#orders" ? "orders" : "home", false);
+showPage(pageFromHash(), false);
 
 /* ============ INIT ============ */
 renderGrid();

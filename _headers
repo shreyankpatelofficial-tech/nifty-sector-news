@@ -11,3 +11,6 @@
 
 /api/orders
   Cache-Control: public, max-age=300
+
+/api/results
+  Cache-Control: public, max-age=3600
