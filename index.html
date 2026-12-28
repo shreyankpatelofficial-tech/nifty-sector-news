@@ -115,6 +115,35 @@
   .sx-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px}
   .sx-src{font-size:11.5px;color:var(--faint)}
   .sx-skel{height:200px;border-radius:12px;background:linear-gradient(90deg,#101f38 25%,#182c4d 50%,#101f38 75%);background-size:200% 100%;animation:sh 1.2s infinite}
+  .page-nav{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .page-tab{cursor:pointer;background:var(--card);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:9px 18px;font-size:14px;font-weight:700}
+  .page-tab:hover{border-color:var(--accent)}
+  .page-tab.active{background:var(--green-d);border-color:#1f7a4a;color:#baf0d2}
+  .ord-head{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+  .ord-head h2{margin:0;font-size:22px}
+  .ord-head p{color:var(--muted);font-size:13.5px;max-width:800px;margin:6px 0 0}
+  .ord-controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-bottom:14px}
+  .ord-search{flex:1 1 240px;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:999px;padding:9px 15px}
+  .ord-search input{flex:1;background:none;border:none;outline:none;color:var(--text);font-size:14.5px;min-width:0}
+  .ord-search input::placeholder{color:var(--faint)}
+  .ord-chip{cursor:pointer;background:#0d1a30;border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600}
+  .ord-chip.active{background:var(--green-d);border-color:#1f7a4a;color:#baf0d2}
+  .ord-list{display:flex;flex-direction:column;gap:12px}
+  .ord-card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+  .ord-top{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+  .ex-badge{font-size:10.5px;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:3px 9px;border:1px solid var(--border);color:var(--muted)}
+  .ex-badge.nse{background:#0f2e1c;color:#7fe3ae;border-color:#1f7a4a}
+  .ex-badge.bse{background:#2a1a08;color:#ffb37f;border-color:#8a5d10}
+  .ex-badge.scanx{background:#221040;color:#c4a6ff;border-color:#4c2a85}
+  .ord-ticker{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:800;color:#bfe3ff}
+  .ord-company{color:var(--muted);font-size:13px}
+  .ord-date{color:var(--faint);font-size:12px;margin-left:auto}
+  .ord-type{font-size:10.5px;font-weight:800;letter-spacing:.05em;border-radius:999px;padding:3px 9px;text-transform:uppercase}
+  .ord-type.order{background:#0f2e1c;color:#7fe3ae;border:1px solid #1f7a4a}
+  .ord-type.notice{background:#12233f;color:#9cc9ff;border:1px solid var(--border)}
+  .ord-title{font-size:16px;font-weight:700;margin-top:8px;line-height:1.35}
+  .ord-summary{color:var(--muted);font-size:13.5px;margin-top:5px}
+  .ord-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
   .stock-section{background:linear-gradient(180deg,#122540,#0e1a30);border:1px solid #2a4a7a;border-radius:var(--radius);padding:18px;margin-bottom:20px}
   .stock-section .ss-head h2{margin:0 0 6px;font-size:20px}
   .stock-section .ss-head p{margin:0;color:var(--muted);font-size:14px;max-width:840px}
@@ -156,11 +185,16 @@
       <span class="pill" id="todayPill">Today: <b>—</b></span>
     </div>
 
+    <div class="page-nav">
+      <button class="page-tab active" id="navHome" type="button">🏠 Home | Sectors</button>
+      <button class="page-tab" id="navOrders" type="button">📑 Orders &amp; Notices</button>
+    </div>
+
     <div class="snapshot" id="snapshot"></div>
     <div class="snap-note">Snapshot from the ScanX home page when this site was built (27 Dec 2026) — delayed/sample values. Open <a href="https://scanx.trade/" target="_blank" rel="noopener">Dhan ScanX</a> for live prices.</div>
   </header>
 
-  <div class="controls">
+  <div class="controls" id="homeControls">
     <div class="ctl-row">
       <label class="search">🔎<input id="q" type="search" placeholder="Search index, symbol or stock… e.g. BANKNIFTY, pharma, TCS" autocomplete="off"></label>
       <select id="cat" aria-label="Filter by category"></select>
@@ -182,7 +216,7 @@
   </section>
 
 
-  <div class="layout">
+  <div class="layout" id="homeLayout">
     <main>
       <div class="grid" id="grid"></div>
       <div class="empty hidden" id="empty">No index or stock matches your search. Try “bank”, “pharma” or a ticker like “INFY”.</div>
@@ -229,6 +263,29 @@
       <button class="btn primary sm" id="sxRefresh" type="button">↻ Refresh ScanX news</button>
       <a class="btn sm" id="sxAll" href="https://scanx.trade/stock-market-news/latest-news" target="_blank" rel="noopener">Saari ScanX news ↗</a>
     </div>
+  </section>
+
+  <section id="ordersPage" class="hidden">
+    <div class="ord-head">
+      <div>
+        <h2>📑 Orders Received &amp; Company Notices</h2>
+        <p>NSE/BSE par companies jo <b>orders received / work orders / contracts</b> aur dusre notices announce karti hain — unka summary aur <b>original PDF</b> yahan milega. Data seedha exchange announcements se aata hai, har 5 minute auto-update.</p>
+      </div>
+      <span class="np-mode sample" id="ordMode">LOADING</span>
+    </div>
+    <div id="ordMeta" style="font-size:12.5px;color:var(--muted);margin-bottom:12px">Orders &amp; notices load ho rahe hain…</div>
+    <div class="ord-controls">
+      <label class="ord-search">🔎<input id="ordSearch" type="search" placeholder="Company ya ticker search karo… e.g. Annu, BEL, Hubtown" autocomplete="off"></label>
+      <button class="ord-chip active" data-filter="all" type="button">All</button>
+      <button class="ord-chip" data-filter="order" type="button">Orders Received</button>
+      <button class="ord-chip" data-filter="notice" type="button">Notices</button>
+      <button class="ord-chip" data-filter="NSE" type="button">NSE</button>
+      <button class="ord-chip" data-filter="BSE" type="button">BSE</button>
+      <button class="btn primary sm" id="ordRefresh" type="button">↻ Refresh</button>
+    </div>
+    <div class="ord-list" id="ordList"></div>
+    <div class="empty hidden" id="ordEmpty">Is filter me kuch nahi mila. Dusra filter ya search try karo.</div>
+    <p style="color:var(--faint);font-size:12px;margin-top:14px">PDF aur details official exchange filing se link hain (NSE/BSE). Summary filing ke subject/text se li gayi hai — poori details ke liye PDF zaroor kholo. Ye page sirf jaankari ke liye hai, investment advice nahi.</p>
   </section>
 
   <footer>
@@ -665,6 +722,112 @@ setInterval(()=>{
   if(sxGrid.scrollLeft >= max) sxGrid.scrollTo({left: 0, behavior: "smooth"});
   else sxStep(1);
 }, 6000);
+
+
+/* ============ ORDERS & NOTICES PAGE ============ */
+const ORDERS_SEED = [{"ticker": "ANNU", "company": "Annu Projects Limited", "exchange": "NSE", "type": "order", "subject": "Bagging/Receiving of orders/contracts", "summary": "Annu Projects Limited has informed the Exchange about Bagging/Receiving of orders/contracts", "pdfUrl": "https://nsearchives.nseindia.in/corporate/ANNU2025_27122026185236_ssLOABuidcoAPL.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=ANNU&tabIndex=equity", "date": "27-Dec-2026 18:53:06"}, {"ticker": "PIGL", "company": "Power & Instrumentation (Gujarat) Limited", "exchange": "NSE", "type": "notice", "subject": "Trading Window", "summary": "Power & Instrumentation (Gujarat) Limited has informed the Exchange regarding the Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015", "pdfUrl": "https://nsearchives.nseindia.in/corporate/PIGL_28122026005631_Closure_of_trading_window_SD.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=PIGL&tabIndex=equity", "date": "28-Dec-2026 00:56:46"}, {"ticker": "HUBTOWN", "company": "Hubtown Limited", "exchange": "NSE", "type": "notice", "subject": "Action(s) initiated or orders passed", "summary": "Hubtown Limited has informed the Exchange about Action(s) initiated by Regulatory Authority", "pdfUrl": "https://nsearchives.nseindia.in/corporate/HUBTOWN_28122026001037_Reg3028122026.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=HUBTOWN&tabIndex=equity", "date": "28-Dec-2026 00:11:01"}, {"ticker": "SIRCA", "company": "Sirca Paints India Limited", "exchange": "NSE", "type": "notice", "subject": "Resignation", "summary": "Sirca Paints India Limited has informed the Exchange regarding Resignation of Mr Guido Scappini  as Non- Executive Director of the company w.e.f. December 27, 2026.", "pdfUrl": "https://nsearchives.nseindia.in/corporate/SIRCA_27122026231215_IntimationResignationGuidoscappini.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=SIRCA&tabIndex=equity", "date": "27-Dec-2026 23:13:17"}, {"ticker": "KDDL", "company": "KDDL Limited", "exchange": "NSE", "type": "notice", "subject": "Shareholders meeting", "summary": "KDDL Limited has submitted the Exchange a copy Srutinizers report of  Postal Ballot. Further, the company has informed the Exchange regarding voting results.", "pdfUrl": "https://nsearchives.nseindia.in/corporate/KDDL_27122026224633_PostalBallot.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=KDDL&tabIndex=equity", "date": "27-Dec-2026 22:50:06"}, {"ticker": "AXISBANK", "company": "Axis Bank Limited", "exchange": "NSE", "type": "notice", "subject": "General Updates", "summary": "Axis Bank Limited has informed the Exchange about General Updates", "pdfUrl": "https://nsearchives.nseindia.in/corporate/AXISBANK1_27122026224335_SEIntimation_CyberSecurityIncidentSigned.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=AXISBANK&tabIndex=equity", "date": "27-Dec-2026 22:44:47"}, {"ticker": "PAKKA", "company": "PAKKA LIMITED", "exchange": "NSE", "type": "notice", "subject": "Outcome of Board Meeting", "summary": "PAKKA LIMITED has informed the Exchange regarding Outcome of Board Meeting held on December 26, 2026.", "pdfUrl": "https://nsearchives.nseindia.in/corporate/yashpakka_27122026222133_Pakka_Board_Meeting_Outcome_26122026.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=PAKKA&tabIndex=equity", "date": "27-Dec-2026 22:21:46"}, {"ticker": "SPARC", "company": "Sun Pharma Advanced Research Company Limited", "exchange": "NSE", "type": "notice", "subject": "Shareholders meeting", "summary": "Sun Pharma Advanced Research Company Limited has informed the Exchange regarding Proceedings of Postal Ballot", "pdfUrl": "https://nsearchives.nseindia.in/corporate/SPARC_27122026211045_IntimationSPARC27122026.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=SPARC&tabIndex=equity", "date": "27-Dec-2026 21:10:55"}, {"ticker": "KIRLPNU", "company": "Kirloskar Pneumatic Company Limited", "exchange": "NSE", "type": "notice", "subject": "ESOP/ESOS/ESPS", "summary": "Kirloskar Pneumatic Company Limited has informed the Exchange regarding Allotment of 24600  Shares.", "pdfUrl": "https://nsearchives.nseindia.in/corporate/revatideshpande_27122026203903_Outcome_-_Allotment.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=KIRLPNU&tabIndex=equity", "date": "27-Dec-2026 20:39:47"}, {"ticker": "PNGJL", "company": "P N Gadgil Jewellers Limited", "exchange": "NSE", "type": "notice", "subject": "Updates", "summary": "P N Gadgil Jewellers Limited has informed the Exchange regarding 'Intimation of Store Opening'.", "pdfUrl": "https://nsearchives.nseindia.in/corporate/PNGJEWELLERS_27122026201204_IntimationofStoreOpening_Gomtinagar_Mahanagar.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=PNGJL&tabIndex=equity", "date": "27-Dec-2026 20:12:27"}, {"ticker": "KRONOX", "company": "Kronox Lab Sciences Limited", "exchange": "NSE", "type": "notice", "subject": "Trading Window", "summary": "Kronox Lab Sciences Limited has informed the Exchange regarding the Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015", "pdfUrl": "https://nsearchives.nseindia.in/corporate/KRONOX_27122026195010_TRADING_WINDOW_CLOSURE.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=KRONOX&tabIndex=equity", "date": "27-Dec-2026 19:50:50"}, {"ticker": "MEDPLUS", "company": "Medplus Health Services Limited", "exchange": "NSE", "type": "notice", "subject": "General Updates", "summary": "Update under Regulation 30 read with Para A Part A of Schedule III of SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015", "pdfUrl": "https://nsearchives.nseindia.in/corporate/MEDPLUS_27122026191403_Intimation.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=MEDPLUS&tabIndex=equity", "date": "27-Dec-2026 19:17:42"}, {"ticker": "KHAITANLTD", "company": "Khaitan (India) Limited", "exchange": "NSE", "type": "notice", "subject": "Trading Window", "summary": "Khaitan (India) Limited has informed the Exchange regarding the Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015", "pdfUrl": "https://nsearchives.nseindia.in/corporate/KHAITANLTD_27122026191612_Trading_Window_Closure_Khaitan.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=KHAITANLTD&tabIndex=equity", "date": "27-Dec-2026 19:16:46"}, {"ticker": "RACE", "company": "Race Eco Chain Limited", "exchange": "NSE", "type": "notice", "subject": "Trading Window", "summary": "Race Eco Chain Limited has informed the Exchange regarding the Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015", "pdfUrl": "https://nsearchives.nseindia.in/corporate/RACEECOCHAIN_27122026155834_Trading_Window_Clouser.pdf", "sourceUrl": "https://www.nseindia.com/companies-listing/corporate-filings-announcements?symbol=RACE&tabIndex=equity", "date": "27-Dec-2026 15:58:45"}];
+let ordItems = [], ordFilter = "all", ordLoaded = false, ordLoading = false, ordPageActive = false;
+const ordList = $("#ordList"), ordEmpty = $("#ordEmpty"), ordMode = $("#ordMode"), ordMeta = $("#ordMeta"), ordSearch = $("#ordSearch");
+
+function showPage(pg, setHash = true){
+  const isOrders = pg === "orders";
+  ["homeControls","stockSection","scanxSection","homeLayout"].forEach(id=>{
+    const e = document.getElementById(id); if(e) e.style.display = isOrders ? "none" : "";
+  });
+  const op = document.getElementById("ordersPage"); if(op) op.classList.toggle("hidden", !isOrders);
+  const nh = $("#navHome"), no = $("#navOrders");
+  if(nh) nh.classList.toggle("active", !isOrders);
+  if(no) no.classList.toggle("active", isOrders);
+  ordPageActive = isOrders;
+  if(setHash){ try{ history.replaceState(null, "", isOrders ? "#orders" : "#home"); }catch(e){} }
+  window.scrollTo({top: 0, behavior: "smooth"});
+  if(isOrders && !ordLoaded) loadOrders(false);
+}
+if($("#navHome")) $("#navHome").addEventListener("click", ()=>showPage("home"));
+if($("#navOrders")) $("#navOrders").addEventListener("click", ()=>showPage("orders"));
+window.addEventListener("hashchange", ()=>showPage(location.hash === "#orders" ? "orders" : "home", false));
+
+function ordBadge(live){
+  if(!ordMode) return;
+  ordMode.className = "np-mode " + (live ? "live" : "sample");
+  ordMode.textContent = live ? "● LIVE" : "SAMPLE";
+}
+function renderOrders(){
+  const term = norm(ordSearch ? ordSearch.value : "");
+  const list = ordItems.filter(it=>{
+    if(ordFilter === "order" && it.type !== "order") return false;
+    if(ordFilter === "notice" && it.type !== "notice") return false;
+    if((ordFilter === "NSE" || ordFilter === "BSE") && it.exchange !== ordFilter) return false;
+    if(term && !norm((it.company || "") + " " + (it.ticker || "") + " " + (it.subject || "") + " " + (it.summary || "")).includes(term)) return false;
+    return true;
+  });
+  ordList.textContent = "";
+  list.forEach(it=>{
+    const card = el("article","ord-card");
+    const top = el("div","ord-top");
+    top.appendChild(el("span","ex-badge " + String(it.exchange || "").toLowerCase(), it.exchange || "Exchange"));
+    top.appendChild(el("span","ord-type " + (it.type === "order" ? "order" : "notice"), it.type === "order" ? "Order Received" : "Notice"));
+    if(it.ticker) top.appendChild(el("span","ord-ticker", it.ticker));
+    if(it.company) top.appendChild(el("span","ord-company", it.company));
+    if(it.date) top.appendChild(el("span","ord-date", it.date));
+    card.appendChild(top);
+    if(it.subject) card.appendChild(el("div","ord-title", it.subject));
+    if(it.summary) card.appendChild(el("div","ord-summary", it.summary));
+    const acts = el("div","ord-actions");
+    if(it.pdfUrl){ const pdf = el("a","btn sm primary","📄 PDF kholo"); pdf.href = it.pdfUrl; pdf.target = "_blank"; pdf.rel = "noopener"; acts.appendChild(pdf); }
+    if(it.sourceUrl){ const src = el("a","btn sm",(it.exchange || "Exchange") + " par dekho ↗"); src.href = it.sourceUrl; src.target = "_blank"; src.rel = "noopener"; acts.appendChild(src); }
+    const rel = el("button","btn sm","📰 Related news"); rel.type = "button";
+    rel.addEventListener("click", ()=>{
+      showPage("home");
+      setActive(null);
+      const nm = it.company || it.ticker || "company";
+      loadNews(nm + (it.ticker ? " (" + it.ticker + ")" : ""), nm + " order news India", null, it.ticker || null, nm);
+    });
+    acts.appendChild(rel);
+    card.appendChild(acts);
+    ordList.appendChild(card);
+  });
+  ordEmpty.classList.toggle("hidden", list.length > 0);
+}
+async function loadOrders(silent){
+  if(ordLoading) return; ordLoading = true;
+  if(!silent && !ordItems.length){
+    ordList.textContent = "";
+    for(let i = 0; i < 4; i++){ const s = el("div","sx-skel"); s.style.height = "110px"; ordList.appendChild(s); }
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), 30000);
+  try{
+    const res = await fetch("/api/orders?limit=40", {signal: ctrl.signal, headers:{"Accept":"application/json"}});
+    clearTimeout(timer);
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    if(!data.items || !data.items.length) throw new Error("empty");
+    ordItems = data.items; ordLoaded = true; ordBadge(true);
+    const nOrder = ordItems.filter(i=>i.type === "order").length;
+    if(ordMeta) ordMeta.textContent = "LIVE \u2022 " + ordItems.length + " announcements (" + nOrder + " orders) \u2022 updated " + new Date(data.fetchedAt || Date.now()).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}) + " \u2022 sources: " + (data.source || "NSE/BSE");
+    renderOrders();
+  }catch(err){
+    clearTimeout(timer);
+    if(!ordItems.length) ordItems = ORDERS_SEED;
+    ordBadge(false);
+    if(ordMeta) ordMeta.textContent = "Sample data (27 Dec 2026) \u2014 LIVE orders feed Cloudflare deploy par chalu hoga. Refresh dabao ya thodi der baad dekho.";
+    renderOrders();
+  }
+  ordLoading = false;
+}
+document.querySelectorAll(".ord-chip").forEach(ch=>{
+  ch.addEventListener("click", ()=>{
+    ordFilter = ch.dataset.filter;
+    document.querySelectorAll(".ord-chip").forEach(x=>x.classList.toggle("active", x === ch));
+    renderOrders();
+  });
+});
+if(ordSearch) ordSearch.addEventListener("input", renderOrders);
+const ordRefreshBtn = $("#ordRefresh");
+if(ordRefreshBtn) ordRefreshBtn.addEventListener("click", ()=>loadOrders(false));
+setInterval(()=>{ if(ordPageActive && !document.hidden) loadOrders(true); }, 300000); /* 5 min auto-update */
+showPage(location.hash === "#orders" ? "orders" : "home", false);
 
 /* ============ INIT ============ */
 renderGrid();

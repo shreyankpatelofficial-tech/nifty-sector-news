@@ -8,3 +8,6 @@
 
 /api/scanx
   Cache-Control: public, max-age=120
+
+/api/orders
+  Cache-Control: public, max-age=300
