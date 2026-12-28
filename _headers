@@ -14,3 +14,6 @@
 
 /api/results
   Cache-Control: public, max-age=3600
+
+/api/price
+  Cache-Control: public, max-age=10, s-maxage=10

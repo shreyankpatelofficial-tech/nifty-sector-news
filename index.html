@@ -181,6 +181,34 @@
   footer h4{margin:0 0 6px;color:var(--text);font-size:13px;text-transform:uppercase;letter-spacing:.06em}
   .disclaimer{margin-top:16px;color:var(--faint);font-size:12px;background:#0b1425;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
   .hidden{display:none!important}
+
+  /* ---- Live Prices page ---- */
+  .pr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px;margin-top:8px}
+  .pr-card{cursor:pointer;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--border);border-radius:var(--radius);padding:14px;transition:border-color .15s}
+  .pr-card:hover{border-color:var(--accent)}
+  .pr-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .pr-sym{font-weight:800;font-size:15px}
+  .pr-name{font-size:11.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:165px}
+  .pr-del{background:none;border:none;color:var(--faint);cursor:pointer;font-size:15px;padding:2px 6px;line-height:1}
+  .pr-del:hover{color:var(--red)}
+  .pr-price{font-size:23px;font-weight:800;margin-top:9px}
+  .pr-change{font-size:13.5px;font-weight:700;margin-top:2px}
+  .pr-meta2{font-size:12px;color:var(--muted);margin-top:9px;border-top:1px dashed #263d66;padding-top:8px;display:flex;flex-direction:column;gap:2px}
+  .pr-news{font-size:11.5px;color:var(--accent);margin-top:7px}
+  @keyframes prUp{0%{background:#14402a}100%{background:var(--card)}}
+  @keyframes prDn{0%{background:#4a1f24}100%{background:var(--card)}}
+  .flash-up{animation:prUp .9s ease-out}
+  .flash-down{animation:prDn .9s ease-out}
+  .pr-movers{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:14px;margin-top:10px}
+  .pr-mover-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+  .pr-mover-box h3{margin:2px 0 6px;font-size:15px}
+  .pr-table{width:100%;border-collapse:collapse;font-size:13px}
+  .pr-table th{color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:6px 4px}
+  .pr-table td{padding:7px 4px;border-top:1px solid #1c2c4e;vertical-align:top}
+  .pr-table tbody tr{cursor:pointer}
+  .pr-table tbody tr:hover td{background:#152642}
+  .pr-table .r{text-align:right;white-space:nowrap}
+  .pr-table .nm{font-size:11px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -203,6 +231,7 @@
       <button class="page-tab active" id="navHome" type="button">🏠 Home | Sectors</button>
       <button class="page-tab" id="navOrders" type="button">📑 Orders &amp; Notices</button>
       <button class="page-tab" id="navResults" type="button">📅 Upcoming Results</button>
+      <button class="page-tab" id="navPrices" type="button">💹 Live Prices</button>
     </div>
 
     <div class="snapshot" id="snapshot"></div>
@@ -329,6 +358,52 @@
     <div class="empty hidden" id="resEmpty">Is selection me koi meeting nahi mili. Dusra time-range, search ya "Sirf Results" band karke try karo.</div>
     <div style="text-align:center;margin-top:14px"><button class="btn" id="resMore" type="button" style="display:none">Aur dikhao</button></div>
     <p style="color:var(--faint);font-size:12px;margin-top:14px">Dates NSE board-meeting calendar se hain — meeting date par hi results approve hote hain, final result filing company ki exchange announcement me milti hai (PDF card se khol sakte ho). Twitter/Reddit/YouTube links us company ke naam se un platforms par search kholte hain. Ye calendar jaankari ke liye hai, investment advice nahi.</p>
+  </section>
+
+
+  <section id="pricesPage" class="hidden">
+    <div class="ord-head">
+      <div>
+        <h2>&#128176; Live Prices &mdash; NSE / BSE Stocks</h2>
+        <p>Listed stocks ke <b>live daam</b> &mdash; page har <b>15 second</b> me khud refresh hota hai, price badalte hi card flash hoga. Upar apna ticker (e.g. <b>RELIANCE, TCS, ADANIENT</b>) add karke apni watchlist banao &mdash; koi bhi NSE/BSE listed stock add ho sakta hai. Market hours: <b>9:15 AM &ndash; 3:30 PM (Mon&ndash;Fri)</b>; band time par last closing price dikhega.</p>
+      </div>
+      <span class="np-mode sample" id="prMode">LOADING</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px">
+      <span class="pill" id="prMarket">&#128308; Market status check ho raha hai&hellip;</span>
+      <span id="prUpdated" style="font-size:12.5px;color:var(--muted)"></span>
+    </div>
+    <div class="snapshot" id="prIdxStrip"></div>
+    <div id="prMeta" style="font-size:12.5px;color:var(--muted);margin-bottom:12px">Live prices load ho rahe hain&hellip;</div>
+    <div class="ord-controls">
+      <label class="ord-search">&#128269;<input id="prAdd" type="text" placeholder="Koi bhi stock add karo &mdash; ticker likho e.g. RELIANCE, ETERNAL, DIO" autocomplete="off"></label>
+      <button class="btn primary sm" id="prAddBtn" type="button">&#xff0b; Add karo</button>
+      <label class="ord-search">&#128269;<input id="prFilter" type="search" placeholder="Watchlist me search&hellip;" autocomplete="off"></label>
+      <button class="btn sm" id="prAutoBtn" type="button">&#9201; Auto-refresh ON</button>
+      <button class="btn primary sm" id="prRefresh" type="button">&#8635; Refresh</button>
+      <span id="prCountdown" style="font-size:12px;color:var(--muted)"></span>
+    </div>
+    <h3 style="margin:16px 0 4px">&#11088; Meri Watchlist <span style="color:var(--muted);font-size:12.5px;font-weight:400">(card par click = us stock ki news &bull; &#10005; = hatao)</span></h3>
+    <div class="pr-grid" id="prGrid"></div>
+    <div class="empty hidden" id="prEmpty">Watchlist khali hai &mdash; upar ticker likh kar add karo.</div>
+
+    <h3 style="margin:26px 0 2px">&#128293; Aaj ke Top Movers <span style="color:var(--muted);font-size:12.5px;font-weight:400">(row par click = watchlist me add)</span></h3>
+    <div id="prMoversMeta" style="font-size:12.5px;color:var(--muted)">Top gainers / losers load ho rahe hain&hellip;</div>
+    <div class="pr-movers">
+      <div class="pr-mover-box">
+        <h3>&#128994; Top Gainers</h3>
+        <table class="pr-table"><thead><tr><th>#</th><th>Stock</th><th class="r">Price</th><th class="r">% Change</th></tr></thead><tbody id="prGainers"></tbody></table>
+      </div>
+      <div class="pr-mover-box">
+        <h3>&#128308; Top Losers</h3>
+        <table class="pr-table"><thead><tr><th>#</th><th>Stock</th><th class="r">Price</th><th class="r">% Change</th></tr></thead><tbody id="prLosers"></tbody></table>
+      </div>
+      <div class="pr-mover-box">
+        <h3>&#128200; Most Active (Volume)</h3>
+        <table class="pr-table"><thead><tr><th>#</th><th>Stock</th><th class="r">Price</th><th class="r">Volume</th></tr></thead><tbody id="prActive"></tbody></table>
+      </div>
+    </div>
+    <p style="color:var(--faint);font-size:12px;margin-top:14px">Prices free live feed (Yahoo Finance, NSE/BSE) se ~10&ndash;15 second ke refresh par aate hain &mdash; real tick-by-tick exchange feed broker/exchange terminal par milta hai. Trade karne se pehle apne broker app me price confirm karo. Ye page sirf jaankari ke liye hai, investment advice nahi.</p>
   </section>
 
   <footer>
@@ -918,32 +993,38 @@ let resLoaded = false, resPageActive = false;
 const ordList = $("#ordList"), ordEmpty = $("#ordEmpty"), ordMode = $("#ordMode"), ordMeta = $("#ordMeta"), ordSearch = $("#ordSearch");
 
 function showPage(pg, setHash = true){
-  const page = (pg === "orders" || pg === "results") ? pg : "home";
-  const isOrders = page === "orders", isResults = page === "results";
+  const page = (pg === "orders" || pg === "results" || pg === "prices") ? pg : "home";
+  const isOrders = page === "orders", isResults = page === "results", isPrices = page === "prices";
   ["homeControls","stockSection","scanxSection","homeLayout"].forEach(id=>{
     const e = document.getElementById(id); if(e) e.style.display = page === "home" ? "" : "none";
   });
   const op = document.getElementById("ordersPage"); if(op) op.classList.toggle("hidden", !isOrders);
   const rp = document.getElementById("resultsPage"); if(rp) rp.classList.toggle("hidden", !isResults);
-  const nh = $("#navHome"), no = $("#navOrders"), nr = $("#navResults");
+  const pp = document.getElementById("pricesPage"); if(pp) pp.classList.toggle("hidden", !isPrices);
+  const nh = $("#navHome"), no = $("#navOrders"), nr = $("#navResults"), npr = $("#navPrices");
   if(nh) nh.classList.toggle("active", page === "home");
   if(no) no.classList.toggle("active", isOrders);
   if(nr) nr.classList.toggle("active", isResults);
+  if(npr) npr.classList.toggle("active", isPrices);
   ordPageActive = isOrders;
   resPageActive = isResults;
+  pricesPageActive = isPrices;
   if(setHash){ try{ history.replaceState(null, "", page === "home" ? "#home" : "#" + page); }catch(e){} }
   window.scrollTo({top: 0, behavior: "smooth"});
   if(isOrders && !ordLoaded) loadOrders(false);
   if(isResults && !resLoaded) loadResults(false);
+  if(isPrices && !prLoadedOnce){ loadPrices(false); loadMovers(false); }
 }
 function pageFromHash(){
   if(location.hash === "#orders") return "orders";
   if(location.hash === "#results") return "results";
+  if(location.hash === "#prices") return "prices";
   return "home";
 }
 if($("#navHome")) $("#navHome").addEventListener("click", ()=>showPage("home"));
 if($("#navOrders")) $("#navOrders").addEventListener("click", ()=>showPage("orders"));
 if($("#navResults")) $("#navResults").addEventListener("click", ()=>showPage("results"));
+if($("#navPrices")) $("#navPrices").addEventListener("click", ()=>showPage("prices"));
 window.addEventListener("hashchange", ()=>showPage(pageFromHash(), false));
 
 function ordBadge(live){
@@ -1075,6 +1156,263 @@ async function loadPastOrders(){
 }
 if(ordMore) ordMore.addEventListener("click", loadPastOrders);
 setInterval(()=>{ if(ordPageActive && !document.hidden) loadOrders(true); }, 300000); /* 5 min auto-update */
+
+/* ============ LIVE PRICES PAGE ============ */
+const PRICE_SEED = [{"symbol":"^NSEI","name":"NIFTY 50","price":25280.4,"change":-245.6,"changePct":-0.96,"prevClose":25526.0,"dayHigh":25496.25,"dayLow":25253.0,"volume":0,"exchange":"NSE","yahooSymbol":"^NSEI"},{"symbol":"^NSEBANK","name":"NIFTY BANK","price":62977.1,"change":-13.4,"changePct":-0.02,"prevClose":62990.5,"dayHigh":63235.45,"dayLow":62666.0,"volume":0,"exchange":"NSE","yahooSymbol":"^NSEBANK"},{"symbol":"^BSESN","name":"S&P BSE SENSEX","price":82179.2,"change":-786.1,"changePct":-0.95,"prevClose":82965.3,"dayHigh":82998.66,"dayLow":82102.55,"volume":0,"exchange":"BSE","yahooSymbol":"^BSESN"},{"symbol":"^CNXIT","name":"NIFTY IT","price":31582.5,"change":-770.6,"changePct":-2.38,"prevClose":32353.1,"dayHigh":32408.4,"dayLow":31504.15,"volume":0,"exchange":"NSE","yahooSymbol":"^CNXIT"},{"symbol":"RELIANCE","name":"Reliance Industries Limited","price":1228.8,"change":-6.2,"changePct":-0.5,"prevClose":1235.0,"dayHigh":1235.6,"dayLow":1223.0,"volume":8846107,"exchange":"NSE","yahooSymbol":"RELIANCE.NS"},{"symbol":"TCS","name":"Tata Consultancy Services Limited","price":2474.9,"change":-25.1,"changePct":-1.0,"prevClose":2500.0,"dayHigh":2509.6,"dayLow":2456.9,"volume":2006973,"exchange":"NSE","yahooSymbol":"TCS.NS"},{"symbol":"HDFCBANK","name":"HDFC Bank Limited","price":859.8,"change":-5.2,"changePct":-0.6,"prevClose":865.0,"dayHigh":865.0,"dayLow":854.0,"volume":15537659,"exchange":"NSE","yahooSymbol":"HDFCBANK.NS"},{"symbol":"ICICIBANK","name":"ICICI Bank Limited","price":1630.0,"change":-2.1,"changePct":-0.13,"prevClose":1632.1,"dayHigh":1639.3,"dayLow":1622.5,"volume":8030941,"exchange":"NSE","yahooSymbol":"ICICIBANK.NS"},{"symbol":"INFY","name":"Infosys Limited","price":1083.5,"change":-22.5,"changePct":-2.03,"prevClose":1106.0,"dayHigh":1109.5,"dayLow":1079.0,"volume":6044106,"exchange":"NSE","yahooSymbol":"INFY.NS"},{"symbol":"SBIN","name":"State Bank of India","price":1092.0,"change":0.2,"changePct":0.02,"prevClose":1091.8,"dayHigh":1096.0,"dayLow":1085.3,"volume":6214124,"exchange":"NSE","yahooSymbol":"SBIN.NS"},{"symbol":"ITC","name":"ITC Limited","price":296.5,"change":-7.4,"changePct":-2.44,"prevClose":303.9,"dayHigh":304.3,"dayLow":295.45,"volume":13117553,"exchange":"NSE","yahooSymbol":"ITC.NS"},{"symbol":"HINDUNILVR","name":"Hindustan Unilever Limited","price":2125.0,"change":-64.0,"changePct":-2.92,"prevClose":2189.0,"dayHigh":2180.0,"dayLow":2115.6,"volume":1073395,"exchange":"NSE","yahooSymbol":"HINDUNILVR.NS"},{"symbol":"BHARTIARTL","name":"Bharti Airtel Limited","price":1940.0,"change":-50.0,"changePct":-2.51,"prevClose":1990.0,"dayHigh":1985.0,"dayLow":1930.6,"volume":6523761,"exchange":"NSE","yahooSymbol":"BHARTIARTL.NS"},{"symbol":"KOTAKBANK","name":"Kotak Mahindra Bank Limited","price":510.0,"change":-0.6,"changePct":-0.12,"prevClose":510.6,"dayHigh":515.7,"dayLow":507.2,"volume":8475761,"exchange":"NSE","yahooSymbol":"KOTAKBANK.NS"},{"symbol":"AXISBANK","name":"Axis Bank Limited","price":1393.3,"change":-7.8,"changePct":-0.56,"prevClose":1401.1,"dayHigh":1403.8,"dayLow":1389.5,"volume":4304562,"exchange":"NSE","yahooSymbol":"AXISBANK.NS"},{"symbol":"LT","name":"Larsen & Toubro Limited","price":4220.0,"change":-65.4,"changePct":-1.53,"prevClose":4285.4,"dayHigh":4285.8,"dayLow":4207.5,"volume":1007074,"exchange":"NSE","yahooSymbol":"LT.NS"},{"symbol":"SUNPHARMA","name":"Sun Pharmaceutical Industries Limited","price":2130.5,"change":-23.5,"changePct":-1.09,"prevClose":2154.0,"dayHigh":2160.7,"dayLow":2130.5,"volume":1163659,"exchange":"NSE","yahooSymbol":"SUNPHARMA.NS"},{"symbol":"TATASTEEL","name":"Tata Steel Limited","price":158.41,"change":-0.91,"changePct":-0.57,"prevClose":159.32,"dayHigh":160.1,"dayLow":157.76,"volume":14133897,"exchange":"NSE","yahooSymbol":"TATASTEEL.NS"},{"symbol":"MARUTI","name":"Maruti Suzuki India Limited","price":13231.0,"change":-219.0,"changePct":-1.63,"prevClose":13450.0,"dayHigh":13490.0,"dayLow":13190.0,"volume":256444,"exchange":"NSE","yahooSymbol":"MARUTI.NS"},{"symbol":"TITAN","name":"Titan Company Limited","price":4776.0,"change":-69.0,"changePct":-1.42,"prevClose":4845.0,"dayHigh":4868.8,"dayLow":4776.0,"volume":348935,"exchange":"NSE","yahooSymbol":"TITAN.NS"},{"symbol":"ULTRACEMCO","name":"UltraTech Cement Limited","price":11797.0,"change":-133.0,"changePct":-1.11,"prevClose":11930.0,"dayHigh":11917.0,"dayLow":11701.0,"volume":162629,"exchange":"NSE","yahooSymbol":"ULTRACEMCO.NS"},{"symbol":"ONGC","name":"Oil and Natural Gas Corporation Limited","price":216.54,"change":-1.35,"changePct":-0.62,"prevClose":217.89,"dayHigh":217.5,"dayLow":214.75,"volume":5665357,"exchange":"NSE","yahooSymbol":"ONGC.NS"},{"symbol":"NTPC","name":"NTPC Limited","price":316.2,"change":-3.2,"changePct":-1.0,"prevClose":319.4,"dayHigh":322.35,"dayLow":313.5,"volume":8166969,"exchange":"NSE","yahooSymbol":"NTPC.NS"},{"symbol":"ADANIPORTS","name":"Adani Ports and Special Economic Zone Limited","price":1797.3,"change":-26.6,"changePct":-1.46,"prevClose":1823.9,"dayHigh":1834.4,"dayLow":1782.4,"volume":2273381,"exchange":"NSE","yahooSymbol":"ADANIPORTS.NS"},{"symbol":"BAJFINANCE","name":"Bajaj Finance Limited","price":1075.0,"change":-12.0,"changePct":-1.1,"prevClose":1087.0,"dayHigh":1085.9,"dayLow":1068.4,"volume":3203131,"exchange":"NSE","yahooSymbol":"BAJFINANCE.NS"},{"symbol":"HCLTECH","name":"HCL Technologies Limited","price":1394.0,"change":-31.0,"changePct":-2.18,"prevClose":1425.0,"dayHigh":1430.6,"dayLow":1385.8,"volume":1514113,"exchange":"NSE","yahooSymbol":"HCLTECH.NS"},{"symbol":"WIPRO","name":"Wipro Limited","price":182.13,"change":-4.93,"changePct":-2.64,"prevClose":187.06,"dayHigh":187.3,"dayLow":181.26,"volume":5404701,"exchange":"NSE","yahooSymbol":"WIPRO.NS"},{"symbol":"TECHM","name":"Tech Mahindra Limited","price":890.7,"change":-33.4,"changePct":-3.61,"prevClose":924.1,"dayHigh":924.0,"dayLow":886.85,"volume":4369800,"exchange":"NSE","yahooSymbol":"TECHM.NS"},{"symbol":"TRENT","name":"Trent Limited","price":3211.0,"change":7.5,"changePct":0.23,"prevClose":3203.5,"dayHigh":3218.9,"dayLow":3166.3,"volume":654253,"exchange":"NSE","yahooSymbol":"TRENT.NS"},{"symbol":"DMART","name":"Avenue Supermarts Limited","price":3430.0,"change":-36.0,"changePct":-1.04,"prevClose":3466.0,"dayHigh":3465.0,"dayLow":3401.6,"volume":241680,"exchange":"NSE","yahooSymbol":"DMART.NS"},{"symbol":"ETERNAL","name":"Eternal Limited","price":407.15,"change":-3.35,"changePct":-0.82,"prevClose":410.5,"dayHigh":410.3,"dayLow":403.7,"volume":11092920,"exchange":"NSE","yahooSymbol":"ETERNAL.NS"},{"symbol":"INDIGO","name":"InterGlobe Aviation Limited","price":5300.0,"change":-112.5,"changePct":-2.08,"prevClose":5412.5,"dayHigh":5509.5,"dayLow":5277.0,"volume":1467410,"exchange":"NSE","yahooSymbol":"INDIGO.NS"},{"symbol":"DLF","name":"DLF Limited","price":779.2,"change":-10.4,"changePct":-1.32,"prevClose":789.6,"dayHigh":793.85,"dayLow":777.8,"volume":1009749,"exchange":"NSE","yahooSymbol":"DLF.NS"},{"symbol":"VEDL","name":"Vedanta Limited","price":222.0,"change":-0.8,"changePct":-0.36,"prevClose":222.8,"dayHigh":224.3,"dayLow":221.75,"volume":4248110,"exchange":"NSE","yahooSymbol":"VEDL.NS"}];
+const PR_INDICES = [["^NSEI","NIFTY 50"],["^NSEBANK","NIFTY BANK"],["^BSESN","SENSEX"],["^CNXIT","NIFTY IT"]];
+const PR_DEFAULT = ["RELIANCE","TCS","HDFCBANK","ICICIBANK","INFY","SBIN","ITC","HINDUNILVR","BHARTIARTL","KOTAKBANK","AXISBANK","LT","SUNPHARMA","TATASTEEL","MARUTI","TITAN","ULTRACEMCO","ONGC","NTPC","ADANIPORTS","BAJFINANCE","HCLTECH","WIPRO","TECHM","TRENT","DMART","ETERNAL","INDIGO","DLF","VEDL"];
+function prLoadWatch(){
+  try{
+    const raw = localStorage.getItem("prWatchV1");
+    if(raw){ const arr = JSON.parse(raw); if(Array.isArray(arr) && arr.length) return arr.map(x=>String(x).toUpperCase().trim()).filter(Boolean).slice(0,60); }
+  }catch(e){}
+  return PR_DEFAULT.slice();
+}
+let prWatch = prLoadWatch();
+let prItems = new Map(), prPrev = new Map();
+let prLoadedOnce = false, prLoading = false, prMoversLoading = false;
+let pricesPageActive = false, prAuto = true, prLastFetch = 0, prPendingAdd = null, prAddMsg = "";
+const prGrid = $("#prGrid"), prEmpty = $("#prEmpty"), prModeEl = $("#prMode"), prMetaEl = $("#prMeta");
+const prIdxStrip = $("#prIdxStrip"), prMarketEl = $("#prMarket"), prUpdatedEl = $("#prUpdated");
+const prAddInput = $("#prAdd"), prFilterInput = $("#prFilter");
+function prSaveWatch(){ try{ localStorage.setItem("prWatchV1", JSON.stringify(prWatch)); }catch(e){} }
+function fmtRs(n){ return (n == null || isNaN(n)) ? "—" : "\u20B9" + Number(n).toLocaleString("en-IN",{minimumFractionDigits:2, maximumFractionDigits:2}); }
+function fmtNum(n){ return (n == null || isNaN(n)) ? "—" : Number(n).toLocaleString("en-IN",{maximumFractionDigits:2}); }
+function fmtVol(v){
+  if(!v) return "—";
+  if(v >= 1e7) return (v/1e7).toFixed(2) + " Cr";
+  if(v >= 1e5) return (v/1e5).toFixed(2) + " Lakh";
+  if(v >= 1e3) return (v/1e3).toFixed(1) + "K";
+  return String(v);
+}
+function chgText(it){
+  const c = it.change, pc = it.changePct;
+  if(c == null && pc == null) return "—";
+  const neg = ((pc != null ? pc : c) < 0);
+  const arrow = neg ? "\u25BC " : "\u25B2 ";
+  const sgn = neg ? "-" : "+";
+  let t = arrow + sgn + fmtRs(Math.abs(c || 0)).replace("\u20B9","");
+  if(pc != null) t += " (" + sgn + Math.abs(pc).toFixed(2) + "%)";
+  return t;
+}
+function chgClass(it){ const v = (it.changePct != null ? it.changePct : it.change); return v == null ? "" : (v < 0 ? "down" : "up"); }
+function marketOpenIST(){
+  try{
+    const parts = new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Kolkata",weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date());
+    const g = t => { const f = parts.find(x=>x.type===t); return f ? f.value : ""; };
+    const wd = g("weekday");
+    if(wd === "Sat" || wd === "Sun") return false;
+    const mins = (parseInt(g("hour"),10)||0)*60 + (parseInt(g("minute"),10)||0);
+    return mins >= 555 && mins <= 930;
+  }catch(e){ return false; }
+}
+function prBadge(live){
+  if(!prModeEl) return;
+  prModeEl.className = "np-mode " + (live ? "live" : "sample");
+  prModeEl.textContent = live ? "\u25CF LIVE" : "SAMPLE";
+}
+function prMarketBadge(){
+  if(!prMarketEl) return;
+  const open = marketOpenIST();
+  prMarketEl.textContent = open ? "\uD83D\uDFE2 Market OPEN \u2014 live prices chal rahe hain" : "\uD83D\uDD34 Market BAND \u2014 last closing price dikh raha hai (9:15\u20133:30, Mon\u2013Fri khulta hai)";
+  prMarketEl.className = "pill" + (open ? " live" : " sample");
+}
+function prOpenNews(it){
+  showPage("home");
+  try{ setActive(null); }catch(e){}
+  const sq = $("#stockQ"); if(sq) sq.value = it.symbol;
+  const nm = it.name || it.symbol;
+  loadNews(nm, nm + " share price news India", null, it.symbol, nm);
+  const panel = $("#newsPanel");
+  if(panel) setTimeout(()=>panel.scrollIntoView({behavior:"smooth", block:"nearest"}), 80);
+}
+function renderPrices(){
+  prMarketBadge();
+  /* index strip */
+  if(prIdxStrip){
+    prIdxStrip.textContent = "";
+    PR_INDICES.forEach(([sym, label])=>{
+      const it = prItems.get(sym);
+      const c = el("div","snap");
+      c.appendChild(el("div","nm", label));
+      c.appendChild(el("div","vl", it ? fmtRs(it.price) : "—"));
+      c.appendChild(el("div","ch " + (it ? chgClass(it) : ""), it ? chgText(it) : (((it===undefined)?"loading\u2026":"—"))));
+      prIdxStrip.appendChild(c);
+    });
+  }
+  /* watchlist grid */
+  const term = norm(prFilterInput ? prFilterInput.value : "");
+  const list = prWatch.filter(sym=>{
+    if(!term) return true;
+    const it = prItems.get(sym);
+    return norm(sym + " " + (it ? (it.name || "") : "")).includes(term);
+  });
+  if(prGrid){
+    prGrid.textContent = "";
+    list.forEach(sym=>{
+      const it = prItems.get(sym);
+      let flash = "";
+      if(it && prPrev.has(sym) && prPrev.get(sym) !== it.price) flash = it.price > prPrev.get(sym) ? " flash-up" : " flash-down";
+      const card = el("article", "pr-card" + flash);
+      card.dataset.sym = sym;
+      card.title = "Click = is stock ki live news dekho";
+      const top = el("div","pr-top");
+      const left = el("div","");
+      const symRow = el("div","");
+      symRow.appendChild(el("span","pr-sym", sym));
+      if(it && it.exchange) symRow.appendChild(el("span","ex-badge " + String(it.exchange).toLowerCase(), it.exchange));
+      left.appendChild(symRow);
+      left.appendChild(el("div","pr-name", it ? (it.name || sym) : "loading\u2026"));
+      top.appendChild(left);
+      const del = el("button","pr-del","\u2715");
+      del.type = "button"; del.title = "Watchlist se hatao";
+      del.addEventListener("click", ev=>{ ev.stopPropagation(); prWatch = prWatch.filter(x=>x!==sym); prSaveWatch(); prItems.delete(sym); renderPrices(); });
+      top.appendChild(del);
+      card.appendChild(top);
+      card.appendChild(el("div","pr-price", it ? fmtRs(it.price) : "—"));
+      const chg = el("div","pr-change " + (it ? chgClass(it) : ""), it ? chgText(it) : "—");
+      card.appendChild(chg);
+      const meta = el("div","pr-meta2");
+      meta.appendChild(el("div","", "Day: " + fmtRs(it ? it.dayLow : null) + " \u2013 " + fmtRs(it ? it.dayHigh : null)));
+      meta.appendChild(el("div","", "Prev close: " + fmtRs(it ? it.prevClose : null)));
+      meta.appendChild(el("div","", "Volume: " + fmtVol(it ? it.volume : 0)));
+      card.appendChild(meta);
+      card.appendChild(el("div","pr-news", "\uD83D\uDCF0 News dekho \u2192"));
+      card.addEventListener("click", ()=>{ const cur = prItems.get(sym); if(cur) prOpenNews(cur); });
+      prGrid.appendChild(card);
+    });
+  }
+  if(prEmpty) prEmpty.classList.toggle("hidden", list.length > 0);
+  /* remember prices for next flash */
+  const np = new Map();
+  prItems.forEach((v,k)=>{ if(v && v.price != null) np.set(k, v.price); });
+  prPrev = np;
+}
+async function prFetchChunk(symbols){
+  const res = await fetch("/api/price?symbols=" + encodeURIComponent(symbols.join(",")), {headers:{"Accept":"application/json"}});
+  if(!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+async function loadPrices(silent){
+  if(prLoading) return; prLoading = true;
+  const symbols = PR_INDICES.map(x=>x[0]).concat(prWatch);
+  const chunks = [];
+  for(let i = 0; i < symbols.length; i += 25) chunks.push(symbols.slice(i, i + 25));
+  try{
+    const results = await Promise.all(chunks.map(ch => prFetchChunk(ch).catch(()=>null)));
+    const all = [];
+    let src = "", gotOk = 0;
+    results.forEach(r=>{ if(r){ if(r.items) r.items.forEach(it=>all.push(it)); if(r.source) src = r.source; } });
+    all.forEach(it=>{ if(!it.error && it.price != null) gotOk++; });
+    if(!gotOk) throw new Error("no prices");
+    if(prPendingAdd){
+      const found = all.some(it => it.symbol === prPendingAdd && !it.error && it.price != null);
+      if(!found){
+        prWatch = prWatch.filter(x=>x !== prPendingAdd); prSaveWatch();
+        prAddMsg = "\u26A0\uFE0F \u2018" + prPendingAdd + "\u2019 symbol nahi mila \u2014 NSE ticker sahi se likho (e.g. RELIANCE, TCS, ADANIENT). BSE-only stock bhi .BO se auto-try hota hai.";
+      }
+      prPendingAdd = null;
+    }
+    all.forEach(it=>{ if(!it.error && it.price != null) prItems.set(it.symbol, it); });
+    prLoadedOnce = true; prLastFetch = Date.now(); prBadge(true);
+    const open = marketOpenIST();
+    if(prMetaEl) prMetaEl.textContent = (prAddMsg || "") + (open ? "LIVE" : "LAST CLOSE") + " \u2022 " + prWatch.length + " watchlist stocks + 4 indices \u2022 har 15 sec auto-refresh \u2022 source: " + (src || "Yahoo Finance (NSE/BSE)");
+    prAddMsg = "";
+    if(prUpdatedEl) prUpdatedEl.textContent = "Updated: " + new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",second:"2-digit"});
+    renderPrices();
+  }catch(err){
+    if(!prItems.size) PRICE_SEED.forEach(it=>{ if(it) prItems.set(it.symbol, it); });
+    prBadge(false);
+    if(prMetaEl) prMetaEl.textContent = "Sample/last prices dikh rahe hain \u2014 live feed abhi nahi mila, retry ho raha hai. (Deploy ke baad Cloudflare se live aayega.)";
+    renderPrices();
+  }
+  prLoading = false;
+}
+function prFillMovers(tbodyId, list, kind){
+  const tb = document.getElementById(tbodyId);
+  if(!tb) return;
+  tb.textContent = "";
+  if(!list || !list.length){
+    const tr = el("tr",""); const td = el("td","", "Live data nahi mila \u2014 Refresh dabao"); td.colSpan = 4; tr.appendChild(td); tb.appendChild(tr); return;
+  }
+  list.forEach((it, idx)=>{
+    const tr = el("tr","");
+    tr.title = "Click = watchlist me add karo";
+    tr.appendChild(el("td","", String(idx + 1)));
+    const c1 = el("td","");
+    c1.appendChild(el("b","", it.symbol));
+    const nm = el("div","nm", it.name || "");
+    c1.appendChild(nm);
+    tr.appendChild(c1);
+    tr.appendChild(el("td","r", fmtRs(it.price)));
+    tr.appendChild(el("td","r " + (kind === "vol" ? "" : chgClass(it)), kind === "vol" ? fmtVol(it.volume) : ((it.changePct != null ? (it.changePct >= 0 ? "+\u25B2 " : "\u25BC ") + it.changePct.toFixed(2) + "%" : "—"))));
+    tr.addEventListener("click", ()=>prAddWatch(it.symbol, true));
+    tb.appendChild(tr);
+  });
+}
+async function loadMovers(silent){
+  if(prMoversLoading) return; prMoversLoading = true;
+  try{
+    const res = await fetch("/api/price?mode=movers&_=" + Date.now(), {headers:{"Accept":"application/json"}});
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const d = await res.json();
+    prFillMovers("prGainers", d.gainers, "pct");
+    prFillMovers("prLosers", d.losers, "pct");
+    prFillMovers("prActive", d.active, "vol");
+    const mm = document.getElementById("prMoversMeta");
+    if(mm) mm.textContent = "LIVE \u2022 updated " + new Date(d.fetchedAt || Date.now()).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}) + " \u2022 source: " + (d.source || "NSE");
+  }catch(err){
+    prFillMovers("prGainers", [], "pct"); prFillMovers("prLosers", [], "pct"); prFillMovers("prActive", [], "vol");
+    const mm = document.getElementById("prMoversMeta");
+    if(mm) mm.textContent = "Top movers abhi nahi mile \u2014 thodi der baad Refresh dabao.";
+  }
+  prMoversLoading = false;
+}
+function prAddWatch(rawSym, fromMover){
+  let sym = String(rawSym || "").trim().toUpperCase().replace(/\s+/g,"").replace(/\.(NS|BO)$/,"");
+  if(!sym) return;
+  if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym)){
+    if(prMetaEl) prMetaEl.textContent = "\u26A0\uFE0F Sahi ticker likho \u2014 sirf letters/numbers (e.g. RELIANCE, M&M, BAJAJ-AUTO).";
+    return;
+  }
+  if(prWatch.includes(sym)){
+    if(prMetaEl) prMetaEl.textContent = "\u2713 \u2018" + sym + "\u2019 pehle se watchlist me hai.";
+    const card = prGrid ? prGrid.querySelector('[data-sym="' + sym.replace(/"/g,"") + '"]') : null;
+    if(card) card.scrollIntoView({behavior:"smooth", block:"center"});
+    return;
+  }
+  if(prWatch.length >= 60){
+    if(prMetaEl) prMetaEl.textContent = "\u26A0\uFE0F Watchlist me max 60 stocks \u2014 pehle kuch hatao (\u2715).";
+    return;
+  }
+  prWatch.push(sym); prSaveWatch();
+  if(!fromMover){ prPendingAdd = sym; }
+  if(prMetaEl) prMetaEl.textContent = sym + " add ho raha hai\u2026 live price aa raha hai.";
+  loadPrices(false);
+  if(fromMover) loadMovers(true);
+}
+const prAddBtn = $("#prAddBtn"), prRefreshBtn = $("#prRefresh"), prAutoBtn = $("#prAutoBtn");
+if(prAddBtn) prAddBtn.addEventListener("click", ()=>prAddWatch(prAddInput ? prAddInput.value : "", false));
+if(prAddInput) prAddInput.addEventListener("keydown", ev=>{ if(ev.key === "Enter"){ ev.preventDefault(); prAddWatch(prAddInput.value, false); prAddInput.value = ""; } });
+if(prFilterInput) prFilterInput.addEventListener("input", renderPrices);
+if(prRefreshBtn) prRefreshBtn.addEventListener("click", ()=>{ loadPrices(false); loadMovers(false); });
+if(prAutoBtn) prAutoBtn.addEventListener("click", ()=>{
+  prAuto = !prAuto;
+  prAutoBtn.textContent = prAuto ? "\u23F1 Auto-refresh ON" : "\u23F8 Auto-refresh OFF";
+  if(prMetaEl && prAuto) prMetaEl.textContent = "Auto-refresh ON \u2014 har 15 sec me live update hoga.";
+});
+setInterval(()=>{ if(pricesPageActive && prAuto && !document.hidden) loadPrices(true); }, 15000);
+setInterval(()=>{ if(pricesPageActive && !document.hidden) loadMovers(true); }, 60000);
+setInterval(()=>{
+  const cd = $("#prCountdown");
+  if(!cd) return;
+  if(!pricesPageActive){ cd.textContent = ""; return; }
+  if(!prAuto){ cd.textContent = "Auto-refresh band hai"; return; }
+  if(!prLastFetch){ cd.textContent = "Live load ho raha hai\u2026"; return; }
+  const remain = Math.max(0, 15 - Math.floor((Date.now() - prLastFetch) / 1000));
+  cd.textContent = "\u23F1 Agla update: " + remain + "s me";
+}, 1000);
+
 showPage(pageFromHash(), false);
 
 /* ============ INIT ============ */
