@@ -426,6 +426,21 @@
   .gt-lvl{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.08);font-size:13.5px}
   .gt-lvl .d{color:var(--faint);font-size:12px}
   .sq-near td{background:rgba(251,191,36,.08)}
+
+  /* ---- v17 Order Flow ---- */
+  .of-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:14px}
+  .of-card{background:linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.045) 55%, rgba(255,255,255,.07));-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);border:1px solid rgba(255,255,255,.14);border-radius:var(--radius);padding:14px 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 10px 30px rgba(0,0,0,.28)}
+  .of-card h4{margin:0 0 6px;font-size:15px}
+  .of-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+  .of-prof-row{display:flex;align-items:center;gap:10px;padding:3px 2px;font-size:12.5px}
+  .of-prof-price{width:92px;text-align:right;font-weight:700;flex:none}
+  .of-prof-bar{flex:1;height:14px;border-radius:4px;background:rgba(255,255,255,.06);overflow:hidden}
+  .of-prof-fill{height:100%;background:linear-gradient(90deg,#38bdf8,#2563eb);border-radius:4px}
+  .of-prof-row.poc .of-prof-fill{background:linear-gradient(90deg,#fbbf24,#f59e0b)}
+  .of-prof-pct{width:52px;color:var(--faint);flex:none}
+  .of-chart svg{width:100%;height:100px;display:block}
+  .of-steps{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:13.5px;line-height:1.7}
+  .of-steps b{color:var(--text)}
 </style>
 </head>
 <body>
@@ -451,6 +466,7 @@
       <button class="page-tab" id="navPrices" type="button">💹 Live Prices</button>
       <button class="page-tab" id="navLessons" type="button">📖 Tape Seekho</button>
       <button class="page-tab" id="navTools" type="button">🧭 Gann Tools</button>
+      <button class="page-tab" id="navOrderflow" type="button">📊 Order Flow</button>
     </div>
 
     <div class="snapshot" id="snapshot"></div>
@@ -737,6 +753,77 @@
       </div>
       <table class="pr-table"><thead><tr><th>Angle</th><th class="r">Resistance (upar)</th><th class="r">Support (neeche)</th></tr></thead><tbody id="gtSqBody"></tbody></table>
       <p style="color:var(--faint);font-size:12px;margin-top:10px">Note: Ye levels \u201cwatch zones\u201d hain, ready-made buy/sell signal nahi. Gann bhi price action (reversal/confirmation) ke saath use karne ko kehte the. Ye jaankari sirf seekhne ke liye hai, investment advice nahi.</p>
+    </div>
+  </section>
+
+
+  <section id="orderflowPage" class="hidden">
+    <div class="ord-head">
+      <div>
+        <h2>&#128202; Order Flow &mdash; Delta, CVD, Footprint samjho</h2>
+        <p>Order flow matlab <b>asli kharid-bikri ka dabaan</b> &mdash; sirf price nahi, volume ke saath dekho ki buyers zyada aggressive hain ya sellers. Neeche wala tool Yahoo ke 15-minute candles se <b>estimated pressure (proxy)</b> dikhata hai &mdash; seekhne ke liye badhiya hai, lekin <b>asli tick-by-tick footprint GoCharting</b> par milega (guide neeche hai).</p>
+      </div>
+    </div>
+    <div class="ord-controls">
+      <label class="ord-search">&#128269;<input id="ofSym" type="text" placeholder="Stock ka ticker likho &mdash; e.g. RELIANCE, BEL, SBIN" autocomplete="off"></label>
+      <button class="btn primary sm" id="ofGo" type="button">&#128200; Pressure dekho</button>
+    </div>
+    <div class="stock-examples" id="ofChips" style="margin-bottom:6px"><span>Popular:</span></div>
+    <div id="ofMeta" style="font-size:12.5px;color:var(--muted);margin-bottom:4px">Pehla result RELIANCE ka dikhega. Note: index (NIFTY) ka volume Yahoo se nahi milta &mdash; stock ticker try karo.</div>
+    <div class="gt-grid">
+      <div class="gt-box">
+        <h3>&#128293; Aaj ka Pressure <span id="ofSymName" style="color:var(--muted);font-size:13px;font-weight:600"></span></h3>
+        <div class="gt-score-row">
+          <div class="gt-score-num" id="ofScoreNum">&mdash;</div>
+          <span class="np-mode wait" id="ofLabel">&mdash;</span>
+        </div>
+        <div class="gt-gauge"><div class="gt-gauge-dot" id="ofGaugeDot" style="left:50%"></div></div>
+        <div class="gt-gauge-lbls"><span>STRONG SELLING</span><span>BALANCE</span><span>STRONG BUYING</span></div>
+        <div id="ofStats"></div>
+      </div>
+      <div class="gt-box">
+        <h3>&#128200; CVD (Cumulative Delta) &mdash; aaj ka</h3>
+        <div class="of-chart" id="ofCvdChart"></div>
+        <p style="color:var(--faint);font-size:11.5px;margin:6px 0 0">CVD upar = buyers ka dabaan badh raha hai &bull; neeche = sellers. Divergence (price upar, CVD neeche) = kamzori ka sanket.</p>
+        <h4 style="margin:16px 0 4px">&#128185; Har 15-min candle ka Volume</h4>
+        <div class="of-chart" id="ofVolChart"></div>
+        <p style="color:var(--faint);font-size:11.5px;margin:6px 0 0">Hara = up-candle (buying) &bull; Laal = down-candle (selling) ka proxy.</p>
+      </div>
+    </div>
+    <div class="gt-box" style="margin-top:14px">
+      <h3>&#128202; Volume Profile &mdash; aaj volume kahan trade hua? (POC = sabse zyada volume wala level)</h3>
+      <div id="ofProfile"></div>
+      <p style="color:var(--faint);font-size:12px;margin-top:10px">Peeli bar = POC (Point of Control). Price POC ke upar &rarr; buyers strong; neeche &rarr; sellers strong. Ye levels support/resistance ki tarah kaam aate hain.</p>
+    </div>
+    <h3 style="margin:22px 2px 0">&#128218; Order Flow Seekho (simple bhasha me)</h3>
+    <div class="of-cards">
+      <div class="of-card"><h4>&#128176; Delta kya hai?</h4><p>Har candle me <b>aggressive buyers minus aggressive sellers</b> ka volume. Positive delta = buyers zabardast; negative = sellers zabardast. GoCharting me footprints me ye har price level par dikhta hai.</p></div>
+      <div class="of-card"><h4>&#128200; CVD (Cumulative Delta)</h4><p>Delta ka running total. CVD price ke saath upar jaye = healthy trend. Price naya high banaye par CVD neeche jaye = <b>divergence</b> &mdash; buyer thak rahe hain, saavdhan.</p></div>
+      <div class="of-card"><h4>&#128308;&#128994; Footprint Chart</h4><p>Har candle ke andar har price par kitna buy/sell volume trade hua &mdash; ek nazar me pressure. GoCharting me Orderflow &rarr; Footprint/Cluster chart type select karo.</p></div>
+      <div class="of-card"><h4>&#9878;&#65039; Imbalance (3:1 rule)</h4><p>Ek price level par buy volume, diagonal sell se <b>3 guna zyada</b> = buying imbalance (tez aane ka sanket). Ulta ratio = selling imbalance. Zyada imbalances ek saath = strong momentum.</p></div>
+      <div class="of-card"><h4>&#129521; Absorption</h4><p>Price ek level par atki hai, hajaron volume kha rahi hai par aage nahi badh rahi = koi bada player absorb kar raha hai. Breakout fail hone ka sanket ho sakta hai.</p></div>
+      <div class="of-card"><h4>&#127919; POC aur VWAP</h4><p><b>POC</b> = din ka sabse zyada volume wala price (magnet). <b>VWAP</b> = din ka average volume price &mdash; iske upar trading = buyers control me, neeche = sellers. Gann ke trend rule ke saath mila kar dekho.</p></div>
+    </div>
+    <div class="gt-box" style="margin-top:14px">
+      <h3>&#128736;&#65039; GoCharting par Order Flow setup (step-by-step)</h3>
+      <ol class="of-steps">
+        <li><b>Login</b> karo apne GoCharting account se (ID/password sirf aapke paas &mdash; chat me kabhi mat bhejna).</li>
+        <li>Ek <b>workspace</b> banao &mdash; naam do \u201cOrder Flow\u201d.</li>
+        <li><b>NIFTY Futures</b> (ya koi liquid stock) add karke timeframe <b>1m ya 5m</b> rakho &mdash; footprint chhote timeframe par sabse saaf dikhta hai.</li>
+        <li>Chart type me <b>Orderflow / Footprint / Cluster</b> select karo.</li>
+        <li>Indicators on karo: <b>Delta, Cumulative Delta (CVD), Volume Profile, Imbalances</b>.</li>
+        <li>Pehle 2&ndash;3 hafte sirf <b>dekhna seekho</b> (paper) &mdash; CVD divergence aur imbalance pehchanna practice karo, trade baad me.</li>
+      </ol>
+      <p style="color:var(--faint);font-size:12px;margin-top:8px">Dhyaan: footprint ke liye tick data chahiye hota hai &mdash; NSE futures, crypto aur CME par GoCharting real tick deta hai; equity par bhi available hai lekin data quality instrument par nirbhar karti hai.</p>
+    </div>
+    <div class="gt-box" style="margin-top:14px">
+      <h3>&#129302; Order Flow Bot &mdash; aage ka plan (3 layers)</h3>
+      <ol class="of-steps">
+        <li><b>Data layer (GoCharting + LipiScript):</b> GoCharting ki koi public API nahi hai &mdash; LipiScript se custom logic (CVD divergence, imbalance spike, absorption) par alert/webhook trigger lagega.</li>
+        <li><b>Bridge layer (aapke PC par):</b> ek chhota Python program GoCharting ke live data ko browser/WebSocket se padh kar aapke bot ko bhejega.</li>
+        <li><b>Brain layer (bot):</b> Gann trend filter (is site ke Trend Detector jaisa) + order-flow trigger + books ke risk rules (stop-loss, overtrading nahi). Pehle <b>paper trade</b>, phir chhota live. Order broker API (Dhan/Zerodha) se jayega.</li>
+      </ol>
+      <p style="color:var(--faint);font-size:12px;margin-top:8px">Jab aap kahoge tab iska code step-by-step banayenge. Tab tak is page par proxy pressure dekh kar practice karo.</p>
     </div>
   </section>
 
@@ -1348,8 +1435,8 @@ let resLoaded = false, resPageActive = false;
 const ordList = $("#ordList"), ordEmpty = $("#ordEmpty"), ordMode = $("#ordMode"), ordMeta = $("#ordMeta"), ordSearch = $("#ordSearch");
 
 function showPage(pg, setHash = true){
-  const page = (pg === "orders" || pg === "results" || pg === "prices" || pg === "lessons" || pg === "tools") ? pg : "home";
-  const isOrders = page === "orders", isResults = page === "results", isPrices = page === "prices", isLessons = page === "lessons", isTools = page === "tools";
+  const page = (pg === "orders" || pg === "results" || pg === "prices" || pg === "lessons" || pg === "tools" || pg === "orderflow") ? pg : "home";
+  const isOrders = page === "orders", isResults = page === "results", isPrices = page === "prices", isLessons = page === "lessons", isTools = page === "tools", isOrderflow = page === "orderflow";
   ["homeControls","stockSection","scanxSection","homeLayout","sectorMood"].forEach(id=>{
     const e = document.getElementById(id); if(e) e.style.display = page === "home" ? "" : "none";
   });
@@ -1358,24 +1445,28 @@ function showPage(pg, setHash = true){
   const pp = document.getElementById("pricesPage"); if(pp) pp.classList.toggle("hidden", !isPrices);
   const lp = document.getElementById("lessonsPage"); if(lp) lp.classList.toggle("hidden", !isLessons);
   const tp2 = document.getElementById("toolsPage"); if(tp2) tp2.classList.toggle("hidden", !isTools);
-  const nh = $("#navHome"), no = $("#navOrders"), nr = $("#navResults"), npr = $("#navPrices"), nles = $("#navLessons"), nto = $("#navTools");
+  const ofp = document.getElementById("orderflowPage"); if(ofp) ofp.classList.toggle("hidden", !isOrderflow);
+  const nh = $("#navHome"), no = $("#navOrders"), nr = $("#navResults"), npr = $("#navPrices"), nles = $("#navLessons"), nto = $("#navTools"), nof = $("#navOrderflow");
   if(nh) nh.classList.toggle("active", page === "home");
   if(no) no.classList.toggle("active", isOrders);
   if(nr) nr.classList.toggle("active", isResults);
   if(npr) npr.classList.toggle("active", isPrices);
   if(nles) nles.classList.toggle("active", isLessons);
   if(nto) nto.classList.toggle("active", isTools);
+  if(nof) nof.classList.toggle("active", isOrderflow);
   ordPageActive = isOrders;
   resPageActive = isResults;
   pricesPageActive = isPrices;
   lessonsPageActive = isLessons;
   toolsPageActive = isTools;
+  orderflowPageActive = isOrderflow;
   if(setHash){ try{ history.replaceState(null, "", page === "home" ? "#home" : "#" + page); }catch(e){} }
   window.scrollTo({top: 0, behavior: "smooth"});
   if(isOrders && !ordLoaded) loadOrders(false);
   if(isResults && !resLoaded) loadResults(false);
   if(isPrices && !prLoadedOnce){ loadPrices(false); loadMovers(false); }
   if(isTools && !gtLoadedOnce){ loadTrend("RELIANCE"); }
+  if(isOrderflow && !ofLoadedOnce){ loadOrderFlow("RELIANCE"); }
 }
 function pageFromHash(){
   if(location.hash === "#orders") return "orders";
@@ -1383,6 +1474,7 @@ function pageFromHash(){
   if(location.hash === "#prices") return "prices";
   if(location.hash === "#lessons") return "lessons";
   if(location.hash === "#tools") return "tools";
+  if(location.hash === "#orderflow") return "orderflow";
   return "home";
 }
 if($("#navHome")) $("#navHome").addEventListener("click", ()=>showPage("home"));
@@ -1391,6 +1483,7 @@ if($("#navResults")) $("#navResults").addEventListener("click", ()=>showPage("re
 if($("#navPrices")) $("#navPrices").addEventListener("click", ()=>showPage("prices"));
 if($("#navLessons")) $("#navLessons").addEventListener("click", ()=>showPage("lessons"));
 if($("#navTools")) $("#navTools").addEventListener("click", ()=>showPage("tools"));
+if($("#navOrderflow")) $("#navOrderflow").addEventListener("click", ()=>showPage("orderflow"));
 window.addEventListener("hashchange", ()=>showPage(pageFromHash(), false));
 
 function ordBadge(live){
@@ -2039,6 +2132,128 @@ async function loadTrend(rawSym){
   const sqIn = $("#gtSqPrice");
   if(sqIn) sqIn.addEventListener("input", ()=>renderSqNine(parseFloat(sqIn.value)));
   renderSqNine(NaN);
+})();
+
+
+/* ============ ORDER FLOW PAGE (proxy pressure + seekho guide) ============ */
+let orderflowPageActive = false;
+let ofLoadedOnce = false, ofLoading = false;
+function ofCvdSvg(candles){
+  const pts = (candles || []).map(c => c.cvd);
+  if(pts.length < 2) return "";
+  let mn = Math.min(...pts), mx = Math.max(...pts);
+  if(mx - mn === 0){ mx += 1; mn -= 1; }
+  const X = i => (i / (pts.length - 1) * 100).toFixed(2);
+  const Y = v => (38 - (v - mn) / (mx - mn) * 34).toFixed(2);
+  const line = pts.map((v,i)=>X(i) + "," + Y(v)).join(" ");
+  const up = pts[pts.length - 1] >= 0;
+  const stroke = up ? "#34d399" : "#f87171";
+  return '<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><polygon points="' + line + ' 100,42 0,42" fill="' + stroke + '" opacity="0.12" stroke="none"/><polyline points="' + line + '" fill="none" stroke="' + stroke + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+function ofVolSvg(candles){
+  const cs = candles || [];
+  if(!cs.length) return "";
+  const mx = Math.max(...cs.map(c => c.v || 0)) || 1;
+  const bw = 100 / cs.length;
+  let rects = "";
+  cs.forEach((c,i)=>{
+    const h = Math.max(1.5, (c.v || 0) / mx * 36);
+    const x = (i * bw + bw * 0.18).toFixed(2);
+    const w = Math.max(0.8, bw * 0.64).toFixed(2);
+    rects += '<rect x="' + x + '" y="' + (40 - h).toFixed(2) + '" width="' + w + '" height="' + h.toFixed(2) + '" rx="0.4" fill="' + (c.d >= 0 ? "#34d399" : "#f87171") + '" opacity="0.85"/>';
+  });
+  return '<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true">' + rects + '</svg>';
+}
+async function loadOrderFlow(rawSym){
+  if(ofLoading) return; ofLoading = true;
+  const sym = gtNorm(rawSym);
+  const meta = $("#ofMeta");
+  if(!sym){ ofLoading = false; return; }
+  if(meta) meta.textContent = "Pressure calculate ho raha hai\u2026 " + sym;
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), 35000);
+  try{
+    const res = await fetch("/api/price?mode=orderflow&symbol=" + encodeURIComponent(sym), {signal: ctrl.signal, headers:{"Accept":"application/json"}});
+    clearTimeout(timer);
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const d = await res.json();
+    if(d.error || d.price == null) throw new Error(d.error || "empty");
+    const sn = $("#ofSymName"); if(sn) sn.textContent = "\u2014 " + (d.name || sym) + (d.exchange ? " \u00B7 " + d.exchange : "");
+    const stats = $("#ofStats");
+    const prof = $("#ofProfile");
+    const cvdBox = $("#ofCvdChart"), volBox = $("#ofVolChart");
+    if(d.noVolume){
+      const scN = $("#ofScoreNum"); if(scN){ scN.textContent = "\u2014"; scN.className = "gt-score-num"; }
+      const lab = $("#ofLabel"); if(lab){ lab.textContent = "Volume data nahi mila"; lab.className = "np-mode wait"; }
+      const dot = $("#ofGaugeDot"); if(dot) dot.style.left = "50%";
+      if(stats){ stats.textContent = ""; stats.appendChild(gtStatRow("Price", fmtRs(d.price))); stats.appendChild(gtStatRow("Aaj ka change", d.changePct != null ? (d.changePct >= 0 ? "+" : "") + Number(d.changePct).toFixed(2) + "%" : "\u2014")); }
+      if(prof) prof.textContent = "Is symbol ka volume Yahoo se nahi milta (index aksar aisa hota hai). Koi stock ticker try karo \u2014 e.g. RELIANCE, BEL, SBIN.";
+      if(cvdBox) cvdBox.innerHTML = "";
+      if(volBox) volBox.innerHTML = "";
+      if(meta) meta.textContent = "Volume data nahi mila \u2014 " + sym + " ke liye koi stock ticker try karo.";
+    } else {
+      ofLoadedOnce = true;
+      const scN = $("#ofScoreNum");
+      if(scN){ scN.textContent = d.score; scN.className = "gt-score-num " + (d.score >= 58 ? "up" : d.score <= 42 ? "down" : ""); }
+      const lab = $("#ofLabel");
+      if(lab){ lab.textContent = d.label; lab.className = "np-mode " + (d.score >= 58 ? "live" : d.score <= 42 ? "sample" : "wait"); }
+      const dot = $("#ofGaugeDot"); if(dot) dot.style.left = Math.min(100, Math.max(0, d.score)) + "%";
+      if(stats){
+        stats.textContent = "";
+        const pc = (v) => v == null ? "\u2014" : (v >= 0 ? "+" : "") + Number(v).toFixed(2) + "%";
+        const fmtVol = (v) => v == null ? "\u2014" : Number(v).toLocaleString("en-IN");
+        stats.appendChild(gtStatRow("Price", fmtRs(d.price)));
+        stats.appendChild(gtStatRow("Aaj ka change", pc(d.changePct)));
+        stats.appendChild(gtStatRow("Delta (proxy)", (d.delta >= 0 ? "+" : "") + fmtVol(d.delta) + " (" + pc(d.deltaPct) + ")"));
+        stats.appendChild(gtStatRow("Buy Volume (proxy)", fmtVol(d.buyVol) + " \u00B7 " + Number(d.buyPct).toFixed(1) + "%"));
+        stats.appendChild(gtStatRow("Sell Volume (proxy)", fmtVol(d.sellVol) + " \u00B7 " + Number(d.sellPct).toFixed(1) + "%"));
+        stats.appendChild(gtStatRow("VWAP", fmtRs(d.vwap)));
+        stats.appendChild(gtStatRow("Price vs VWAP", pc(d.priceVsVwapPct) + (d.priceVsVwapPct == null ? "" : d.priceVsVwapPct >= 0 ? " (upar \u2014 buyers)" : " (neeche \u2014 sellers)")));
+        stats.appendChild(gtStatRow("POC (sabse zyada volume)", fmtRs(d.pocPrice) + (d.pocPct != null ? " \u00B7 " + Number(d.pocPct).toFixed(1) + "% volume" : "")));
+        stats.appendChild(gtStatRow("Day High / Low", fmtRs(d.dayHigh) + " / " + fmtRs(d.dayLow)));
+        stats.appendChild(gtStatRow("Total Volume (aaj)", fmtVol(d.totalVol)));
+        stats.appendChild(gtStatRow("Last candle volume", d.lastVolRatio != null ? Number(d.lastVolRatio).toFixed(2) + "x avg" : "\u2014"));
+      }
+      if(cvdBox) cvdBox.innerHTML = ofCvdSvg(d.candles);
+      if(volBox) volBox.innerHTML = ofVolSvg(d.candles);
+      if(prof){
+        prof.textContent = "";
+        const list = (d.profile || []).slice().sort((a,b)=>b.price - a.price);
+        if(!list.length) prof.textContent = "Profile nahi bana.";
+        list.forEach(p=>{
+          const row = el("div", "of-prof-row" + (p.poc ? " poc" : ""));
+          row.appendChild(el("span", "of-prof-price", fmtRs(p.price)));
+          const bar = el("div", "of-prof-bar");
+          const fill = el("div", "of-prof-fill");
+          fill.style.width = Math.min(100, Number(p.pct || 0) * 4) + "%";
+          bar.appendChild(fill);
+          row.appendChild(bar);
+          row.appendChild(el("span", "of-prof-pct", Number(p.pct || 0).toFixed(1) + "%" + (p.poc ? " POC" : "")));
+          prof.appendChild(row);
+        });
+      }
+      if(meta) meta.textContent = "PROXY LIVE \u2022 " + (d.symbol || sym) + " \u2022 score " + d.score + "/100 (" + d.label + ") \u2022 " + (d.candles ? d.candles.length : 0) + " candles \u2022 updated " + new Date(d.fetchedAt || Date.now()).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}) + " \u2022 " + (d.source || "");
+    }
+  }catch(err){
+    clearTimeout(timer);
+    if(meta) meta.textContent = "\u26A0\uFE0F Pressure data nahi mila \u2014 ticker sahi se likho (e.g. RELIANCE) ya thodi der baad dobara try karo.";
+  }
+  ofLoading = false;
+}
+(function(){
+  const chipsBox = $("#ofChips");
+  const syms = [["RELIANCE","RELIANCE"],["TCS","TCS"],["HDFCBANK","HDFCBANK"],["INFY","INFY"],["SBIN","SBIN"],["BEL","BEL"],["TITAN","TITAN"],["ADANIPORTS","ADANIPORTS"]];
+  if(chipsBox){
+    syms.forEach(([label, val])=>{
+      const b = el("button","ex-chip", label);
+      b.type = "button";
+      b.addEventListener("click", ()=>{ const inp = $("#ofSym"); if(inp) inp.value = label; loadOrderFlow(val); });
+      chipsBox.appendChild(b);
+    });
+  }
+  const go = $("#ofGo"), inp = $("#ofSym");
+  if(go) go.addEventListener("click", ()=>loadOrderFlow(inp ? inp.value : ""));
+  if(inp) inp.addEventListener("keydown", ev=>{ if(ev.key === "Enter"){ ev.preventDefault(); loadOrderFlow(inp.value); } });
 })();
 
 showPage(pageFromHash(), false);
