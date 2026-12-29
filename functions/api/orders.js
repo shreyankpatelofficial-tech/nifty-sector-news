@@ -287,33 +287,38 @@ function unescapePdfText(s) {
 }
 
 async function pdfRawText(buf) {
+  // Lightweight on purpose: Workers free CPU is tiny (1102 errors otherwise).
   const whole = bytesToLatin1(new Uint8Array(buf));
   const streams = [...whole.matchAll(/stream\r?\n([\s\S]*?)endstream/g)];
   let out = "";
-  for (const sm of streams.slice(0, 14)) {
+  for (const sm of streams.slice(0, 6)) {
     let txt = sm[1];
-    try {
-      const bin = new Uint8Array(sm[1].length);
-      for (let i = 0; i < bin.length; i++) bin[i] = sm[1].charCodeAt(i) & 255;
-      const ds = new DecompressionStream("deflate");
-      const ab = await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
-      txt = bytesToLatin1(new Uint8Array(ab));
-    } catch (e) {
-      /* uncompressed or unsupported stream — use raw text */
+    if (txt.length <= 120000) {
+      try {
+        const bin = new Uint8Array(txt.length);
+        for (let i = 0; i < bin.length; i++) bin[i] = txt.charCodeAt(i) & 255;
+        const ds = new DecompressionStream("deflate");
+        const ab = await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
+        txt = bytesToLatin1(new Uint8Array(ab).subarray(0, 250000));
+      } catch (e) {
+        /* uncompressed or unsupported stream — use raw text */
+      }
+    } else {
+      txt = txt.slice(0, 120000);
     }
     const lits = [...txt.matchAll(/\(((?:\\.|[^\\()])*)\)\s*(?:Tj|'|")/g)].map((x) => x[1]);
     const arrays = [...txt.matchAll(/\[((?:[^\[\]]|\([^)]*\))*)\]\s*TJ/g)].map((x) =>
       [...x[1].matchAll(/\(((?:\\.|[^\\()])*)\)/g)].map((y) => y[1]).join("")
     );
     out += [...lits, ...arrays].join(" ") + " ";
-    if (out.length > 9000) break;
+    if (out.length > 6000) break;
   }
-  return unescapePdfText(out);
+  return unescapePdfText(out).slice(0, 9000);
 }
 
 async function extractOrderDetail(pdfUrl) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 7000);
+  const timer = setTimeout(() => ctrl.abort(), 5000);
   try {
     const resp = await fetch(pdfUrl, {
       headers: { "User-Agent": UA },
@@ -322,7 +327,7 @@ async function extractOrderDetail(pdfUrl) {
     clearTimeout(timer);
     if (!resp.ok) return "";
     const buf = await resp.arrayBuffer();
-    if (!buf || buf.byteLength > 3000000) return "";
+    if (!buf || buf.byteLength > 1200000) return "";
     const text = await pdfRawText(buf);
     if (text.length < 60) return "";
 
@@ -343,6 +348,8 @@ async function extractOrderDetail(pdfUrl) {
   }
 }
 
+const lastGood = new Map(); // url -> last successful payload (stale fallback)
+
 export async function onRequestGet(context) {
   const { request } = context;
   const url = new URL(request.url);
@@ -360,7 +367,8 @@ export async function onRequestGet(context) {
   }
 
   const cache = caches.default;
-  const cacheKey = new Request(url.toString());
+  const cacheKeyStr = url.toString();
+  const cacheKey = new Request(cacheKeyStr);
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
 
@@ -381,12 +389,19 @@ export async function onRequestGet(context) {
   await tryPush("NSE", () => fetchNseApi(fromDate, toDate));
   if (!items.length) await tryPush("NSE (latest)", () => fetchNseApi(null, null));
   if (!items.length) await tryPush("NSE RSS", fetchNseRss);
-  await tryPush("BSE", () => fetchBse(fromDate, toDate));
+  if (items.length < 10) await tryPush("BSE", () => fetchBse(fromDate, toDate)); // skip BSE when NSE already gave plenty (saves time/CPU)
   if (items.length < 5) await tryPush("ScanX", () => fetchScanxOrders(12));
 
   if (typeOnly) items = items.filter((i) => i.type === "order");
 
   if (!items.length) {
+    const stale = lastGood.get(cacheKeyStr);
+    if (stale) {
+      return Response.json(
+        { ...stale, stale: true },
+        { headers: { "Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*" } }
+      );
+    }
     return Response.json(
       { error: "Exchange feeds busy right now — please retry in a minute" },
       { status: 502, headers: { "Cache-Control": "no-store" } }
@@ -408,10 +423,14 @@ export async function onRequestGet(context) {
     return parseDate(b.date) - parseDate(a.date);
   });
 
+  items = items.slice(0, limit);
+
   // Enrich top order filings with PDF-extracted details (bounded best effort).
   let enriched = 0;
+  const enrichDeadline = Date.now() + 6000;
   for (const it of items) {
-    if (enriched >= 5) break;
+    if (enriched >= 3) break;
+    if (Date.now() > enrichDeadline) break;
     if (it.type !== "order" || !it.pdfUrl) continue;
     try {
       const d = await extractOrderDetail(it.pdfUrl);
@@ -424,22 +443,23 @@ export async function onRequestGet(context) {
     }
   }
 
-  items = items.slice(0, limit);
+  const payload = {
+    source: sourcesUsed.join(" + ") || "Exchanges",
+    range: { from: fromDate, to: toDate },
+    fetchedAt: new Date().toISOString(),
+    items,
+  };
+  try {
+    lastGood.set(cacheKeyStr, payload);
+    if (lastGood.size > 40) lastGood.delete(lastGood.keys().next().value);
+  } catch (e) {}
 
-  const out = Response.json(
-    {
-      source: sourcesUsed.join(" + ") || "Exchanges",
-      range: { from: fromDate, to: toDate },
-      fetchedAt: new Date().toISOString(),
-      items,
+  const out = Response.json(payload, {
+    headers: {
+      "Cache-Control": "public, max-age=300",
+      "Access-Control-Allow-Origin": "*",
     },
-    {
-      headers: {
-        "Cache-Control": "public, max-age=300",
-        "Access-Control-Allow-Origin": "*",
-      },
-    }
-  );
+  });
 
   context.waitUntil(cache.put(cacheKey, out.clone()));
   return out;

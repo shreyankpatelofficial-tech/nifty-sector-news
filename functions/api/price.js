@@ -19,11 +19,11 @@ function istOpen() {
   } catch (e) { return false; }
 }
 
-async function fetchYahooMeta(ySym) {
+async function fetchYahooChart(ySym) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
-    const res = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ySym) + "?interval=1m&range=1d", {
+    const res = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ySym) + "?interval=15m&range=5d", {
       signal: ctrl.signal,
       headers: { "User-Agent": UA, "Accept": "application/json" }
     });
@@ -31,7 +31,40 @@ async function fetchYahooMeta(ySym) {
     if (!res.ok) return null;
     const d = await res.json();
     const r = d && d.chart && d.chart.result && d.chart.result[0];
-    return r && r.meta ? r.meta : null;
+    if (!r || !r.meta) return null;
+    const ts = r.timestamp || [];
+    const q = ((r.indicators || {}).quote || [{}])[0] || {};
+    const closes = q.close || [];
+    const vols = q.volume || [];
+    const dayMap = new Map();
+    let lastKey = null;
+    for (let i = 0; i < ts.length && i < closes.length; i++) {
+      const c = closes[i];
+      if (c == null) continue;
+      const k = Math.floor((ts[i] + 19800) / 86400); // IST epoch-day bucket
+      let e = dayMap.get(k);
+      if (!e) { e = { last: c, vol: 0 }; dayMap.set(k, e); }
+      e.last = c;
+      e.vol += vols[i] || 0;
+      lastKey = k;
+    }
+    const daily = [...dayMap.values()];
+    const pts = [];
+    for (let i = 0; i < ts.length && i < closes.length; i++) {
+      if (closes[i] != null && Math.floor((ts[i] + 19800) / 86400) === lastKey) pts.push(closes[i]);
+    }
+    let spark = pts;
+    if (pts.length > 48) {
+      const step = Math.ceil(pts.length / 48);
+      spark = pts.filter((_, i) => i % step === 0).slice(0, 48);
+      if (spark.length && spark[spark.length - 1] !== pts[pts.length - 1]) spark.push(pts[pts.length - 1]);
+    }
+    return {
+      meta: r.meta,
+      spark: spark.map(v => Math.round(v * 100) / 100),
+      dailyCloses: daily.map(x => x.last),
+      dailyVols: daily.map(x => x.vol)
+    };
   } catch (e) { clearTimeout(timer); return null; }
 }
 
@@ -42,12 +75,30 @@ function exchName(meta) {
   return ex || "";
 }
 
-function toQuote(symbol, ySym, meta) {
+function toQuote(symbol, ySym, ch) {
+  const meta = ch.meta;
   const price = meta.regularMarketPrice;
   const prev = meta.previousClose != null ? meta.previousClose : meta.chartPreviousClose;
   let change = null, pct = null;
   if (price != null && prev) { change = Math.round((price - prev) * 100) / 100; pct = Math.round((change / prev) * 10000) / 100; }
   if (pct == null && meta.regularMarketChangePercent != null) pct = Math.round(meta.regularMarketChangePercent * 100) / 100;
+  const dc = ch.dailyCloses || [], dv = ch.dailyVols || [];
+  let streakDown = 0, streakUp = 0, dir = 0;
+  for (let i = dc.length - 1; i > 0; i--) {
+    const diff = dc[i] - dc[i - 1];
+    if (diff < 0) { if (dir === 1) break; dir = -1; streakDown++; }
+    else if (diff > 0) { if (dir === -1) break; dir = 1; streakUp++; }
+    else break;
+  }
+  let change5 = null;
+  if (price != null && dc.length >= 2 && dc[0] > 0) change5 = Math.round((price / dc[0] - 1) * 10000) / 100;
+  let volRatio = null;
+  if (dv.length >= 3) {
+    const prevs = dv.slice(0, -1);
+    const avg = prevs.reduce((a, b) => a + b, 0) / prevs.length;
+    const todayVol = meta.regularMarketVolume || dv[dv.length - 1];
+    if (avg > 0 && todayVol) volRatio = Math.round((todayVol / avg) * 100) / 100;
+  }
   return {
     symbol, name: meta.longName || meta.shortName || symbol,
     yahooSymbol: ySym, price, change, changePct: pct, prevClose: prev != null ? prev : null,
@@ -57,7 +108,10 @@ function toQuote(symbol, ySym, meta) {
     week52High: meta.fiftyTwoWeekHigh != null ? meta.fiftyTwoWeekHigh : null,
     week52Low: meta.fiftyTwoWeekLow != null ? meta.fiftyTwoWeekLow : null,
     time: meta.regularMarketTime || null,
-    exchange: exchName(meta), currency: meta.currency || "INR"
+    exchange: exchName(meta), currency: meta.currency || "INR",
+    spark: ch.spark || [],
+    closes5: dc.slice(-5).map(v => Math.round(v * 100) / 100),
+    change5dPct: change5, streakDown, streakUp, volRatio
   };
 }
 
@@ -65,14 +119,14 @@ async function quoteFor(raw) {
   let sym = String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
   if (!sym) return null;
   if (sym.startsWith("^")) {
-    const meta = await fetchYahooMeta(sym);
-    return meta ? toQuote(sym, sym, meta) : { symbol: sym, error: "not found" };
+    const ch = await fetchYahooChart(sym);
+    return ch ? toQuote(sym, sym, ch) : { symbol: sym, error: "not found" };
   }
   sym = sym.replace(/\.(NS|BO)$/, "");
-  let meta = await fetchYahooMeta(sym + ".NS");
-  if (meta) return toQuote(sym, sym + ".NS", meta);
-  meta = await fetchYahooMeta(sym + ".BO");
-  if (meta) return toQuote(sym, sym + ".BO", meta);
+  let ch = await fetchYahooChart(sym + ".NS");
+  if (ch) return toQuote(sym, sym + ".NS", ch);
+  ch = await fetchYahooChart(sym + ".BO");
+  if (ch) return toQuote(sym, sym + ".BO", ch);
   return { symbol: sym, error: "not found" };
 }
 
@@ -141,6 +195,7 @@ async function buildMovers() {
   // Fallback: compute from 54-stock universe via Yahoo.
   const quotes = await Promise.all(UNIVERSE.map(quoteFor));
   const ok = quotes.filter(q => q && !q.error && q.price != null && q.changePct != null);
+  ok.forEach(q => { delete q.spark; }); // movers payload halka rakho
   const byPctDesc = [...ok].sort((a, b) => b.changePct - a.changePct);
   const byVol = [...ok].sort((a, b) => (b.volume || 0) - (a.volume || 0));
   return {
