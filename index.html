@@ -403,6 +403,29 @@
   .pr-badge-accum{color:#c4a6ff}
   .pr-badge-weak{color:#f87171}
   .pr-badge-vol{color:#7dd3fc}
+
+  /* ---- v16 Gann Tools ---- */
+  .gt-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  @media (max-width:900px){.gt-grid{grid-template-columns:1fr}}
+  .gt-box{
+    background:linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.045) 55%, rgba(255,255,255,.07));
+    -webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);
+    border:1px solid rgba(255,255,255,.14);border-radius:var(--radius);padding:16px 18px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 10px 30px rgba(0,0,0,.28);
+  }
+  .gt-box h3{margin:0 0 8px;font-size:16px}
+  .gt-score-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px}
+  .gt-score-num{font-size:46px;font-weight:800;line-height:1}
+  .gt-gauge{position:relative;height:14px;border-radius:999px;margin:14px 2px 6px;background:linear-gradient(90deg,#f87171,#fbbf24 50%,#34d399);box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
+  .gt-gauge-dot{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid rgba(2,6,17,.6);transform:translate(-50%,-50%);box-shadow:0 2px 10px rgba(0,0,0,.5)}
+  .gt-gauge-lbls{display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint);margin-bottom:8px}
+  .gt-stat{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.09);font-size:13.5px}
+  .gt-stat .k{color:var(--muted)}
+  .gt-stat .v{font-weight:700;text-align:right}
+  .gt-chart svg{width:100%;height:110px;display:block}
+  .gt-lvl{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.08);font-size:13.5px}
+  .gt-lvl .d{color:var(--faint);font-size:12px}
+  .sq-near td{background:rgba(251,191,36,.08)}
 </style>
 </head>
 <body>
@@ -427,6 +450,7 @@
       <button class="page-tab" id="navResults" type="button">📅 Upcoming Results</button>
       <button class="page-tab" id="navPrices" type="button">💹 Live Prices</button>
       <button class="page-tab" id="navLessons" type="button">📖 Tape Seekho</button>
+      <button class="page-tab" id="navTools" type="button">🧭 Gann Tools</button>
     </div>
 
     <div class="snapshot" id="snapshot"></div>
@@ -667,6 +691,53 @@
     </div>
 
     <p style="color:var(--faint);font-size:12px;margin-top:16px">Note: Ye 1923 ki book ka saar hai \u2014 aaj ke market me \u201cpoints\u201d wale rules ko percent me samjho (jaise har trade ka risk capital ka chhota hissa). Ye jaankari sirf seekhne ke liye hai, investment advice nahi. Asli trade se pehle apna plan, stop-loss aur risk budget khud tay karo.</p>
+  </section>
+
+
+  <section id="toolsPage" class="hidden">
+    <div class="ord-head">
+      <div>
+        <h2>&#129517; Gann Tools &mdash; Trend Detector + Square of Nine</h2>
+        <p>Ye tool aapki books se hai: <b><i>New Stock Trend Detector</i></b> (lagbhag 1935 &mdash; trend pehchanna aur volume padhna) aur <b><i>Master Stock Market Course</i></b> ka <b>Square of Nine</b>. Score Gann ke trend rules ka modern hisaab hai (200DMA, 50DMA, 52-week position, 5-din momentum, volume, swing structure) &mdash; seekhne aur taiyaari ke liye, signal ki guarantee nahi.</p>
+      </div>
+    </div>
+    <div class="ord-controls">
+      <label class="ord-search">&#128269;<input id="gtSym" type="text" placeholder="Stock ka ticker likho &mdash; e.g. RELIANCE, TCS, BEL (NIFTY bhi chalega)" autocomplete="off"></label>
+      <button class="btn primary sm" id="gtGo" type="button">&#128202; Trend dekho</button>
+    </div>
+    <div class="stock-examples" id="gtChips" style="margin-bottom:6px"><span>Popular:</span></div>
+    <div id="gtMeta" style="font-size:12.5px;color:var(--muted);margin-bottom:4px">Koi bhi ticker daal kar \u201cTrend dekho\u201d dabao &mdash; pehla result RELIANCE ka dikhega.</div>
+    <div class="gt-grid">
+      <div class="gt-box">
+        <h3>&#128200; Trend Detector <span id="gtSymName" style="color:var(--muted);font-size:13px;font-weight:600"></span></h3>
+        <div class="gt-score-row">
+          <div class="gt-score-num" id="gtScoreNum">&mdash;</div>
+          <span class="np-mode wait" id="gtLabel">\u2014</span>
+        </div>
+        <div class="gt-gauge"><div class="gt-gauge-dot" id="gtGaugeDot" style="left:50%"></div></div>
+        <div class="gt-gauge-lbls"><span>STRONGLY BEARISH</span><span>NEUTRAL</span><span>STRONGLY BULLISH</span></div>
+        <div id="gtStats"></div>
+      </div>
+      <div class="gt-box">
+        <h3>&#128202; Price Chart (last 120 trading days)</h3>
+        <div class="gt-chart" id="gtChart"></div>
+        <p style="color:var(--faint);font-size:11.5px;margin:6px 0 0">Neeli line = price &bull; Peeli dashed = 50 DMA &bull; Upar ki taraf trend = Gann ka \u201cwith the trend\u201d</p>
+        <h4 style="margin:16px 0 4px">&#128994; Nearest Support (neeche ke levels)</h4>
+        <div id="gtSupports"></div>
+        <h4 style="margin:14px 0 4px">&#128308; Nearest Resistance (upar ke levels)</h4>
+        <div id="gtResistances"></div>
+      </div>
+    </div>
+    <div class="gt-box" style="margin-top:14px">
+      <h3>&#128306; Square of Nine Levels</h3>
+      <p style="color:var(--muted);font-size:13px;margin:0 0 10px;line-height:1.55">Formula: <b>Level = (&radic;Price &plusmn; Angle/180)&sup2;</b> &mdash; 45&deg; = 0.25, 90&deg; = 0.5 (Cardinal, mazboot), 180&deg; = 1, 360&deg; = 2 (ek poora cycle). Upar (+) wale = Resistance zones, neeche (&minus;) wale = Support zones. Anchor ke liye kisi bade swing high/low ka price bhi daal sakte ho.</p>
+      <div class="ord-controls" style="margin-bottom:6px">
+        <label class="ord-search" style="flex:0 1 260px">&#128246;<input id="gtSqPrice" type="number" placeholder="Anchor price likho e.g. 1221" step="any" min="0"></label>
+        <span style="font-size:12px;color:var(--muted)">Trend result se price auto-bhar jati hai; badal kar apna level bhi check karo.</span>
+      </div>
+      <table class="pr-table"><thead><tr><th>Angle</th><th class="r">Resistance (upar)</th><th class="r">Support (neeche)</th></tr></thead><tbody id="gtSqBody"></tbody></table>
+      <p style="color:var(--faint);font-size:12px;margin-top:10px">Note: Ye levels \u201cwatch zones\u201d hain, ready-made buy/sell signal nahi. Gann bhi price action (reversal/confirmation) ke saath use karne ko kehte the. Ye jaankari sirf seekhne ke liye hai, investment advice nahi.</p>
+    </div>
   </section>
 
   <footer>
@@ -1277,8 +1348,8 @@ let resLoaded = false, resPageActive = false;
 const ordList = $("#ordList"), ordEmpty = $("#ordEmpty"), ordMode = $("#ordMode"), ordMeta = $("#ordMeta"), ordSearch = $("#ordSearch");
 
 function showPage(pg, setHash = true){
-  const page = (pg === "orders" || pg === "results" || pg === "prices" || pg === "lessons") ? pg : "home";
-  const isOrders = page === "orders", isResults = page === "results", isPrices = page === "prices", isLessons = page === "lessons";
+  const page = (pg === "orders" || pg === "results" || pg === "prices" || pg === "lessons" || pg === "tools") ? pg : "home";
+  const isOrders = page === "orders", isResults = page === "results", isPrices = page === "prices", isLessons = page === "lessons", isTools = page === "tools";
   ["homeControls","stockSection","scanxSection","homeLayout","sectorMood"].forEach(id=>{
     const e = document.getElementById(id); if(e) e.style.display = page === "home" ? "" : "none";
   });
@@ -1286,27 +1357,32 @@ function showPage(pg, setHash = true){
   const rp = document.getElementById("resultsPage"); if(rp) rp.classList.toggle("hidden", !isResults);
   const pp = document.getElementById("pricesPage"); if(pp) pp.classList.toggle("hidden", !isPrices);
   const lp = document.getElementById("lessonsPage"); if(lp) lp.classList.toggle("hidden", !isLessons);
-  const nh = $("#navHome"), no = $("#navOrders"), nr = $("#navResults"), npr = $("#navPrices"), nles = $("#navLessons");
+  const tp2 = document.getElementById("toolsPage"); if(tp2) tp2.classList.toggle("hidden", !isTools);
+  const nh = $("#navHome"), no = $("#navOrders"), nr = $("#navResults"), npr = $("#navPrices"), nles = $("#navLessons"), nto = $("#navTools");
   if(nh) nh.classList.toggle("active", page === "home");
   if(no) no.classList.toggle("active", isOrders);
   if(nr) nr.classList.toggle("active", isResults);
   if(npr) npr.classList.toggle("active", isPrices);
   if(nles) nles.classList.toggle("active", isLessons);
+  if(nto) nto.classList.toggle("active", isTools);
   ordPageActive = isOrders;
   resPageActive = isResults;
   pricesPageActive = isPrices;
   lessonsPageActive = isLessons;
+  toolsPageActive = isTools;
   if(setHash){ try{ history.replaceState(null, "", page === "home" ? "#home" : "#" + page); }catch(e){} }
   window.scrollTo({top: 0, behavior: "smooth"});
   if(isOrders && !ordLoaded) loadOrders(false);
   if(isResults && !resLoaded) loadResults(false);
   if(isPrices && !prLoadedOnce){ loadPrices(false); loadMovers(false); }
+  if(isTools && !gtLoadedOnce){ loadTrend("RELIANCE"); }
 }
 function pageFromHash(){
   if(location.hash === "#orders") return "orders";
   if(location.hash === "#results") return "results";
   if(location.hash === "#prices") return "prices";
   if(location.hash === "#lessons") return "lessons";
+  if(location.hash === "#tools") return "tools";
   return "home";
 }
 if($("#navHome")) $("#navHome").addEventListener("click", ()=>showPage("home"));
@@ -1314,6 +1390,7 @@ if($("#navOrders")) $("#navOrders").addEventListener("click", ()=>showPage("orde
 if($("#navResults")) $("#navResults").addEventListener("click", ()=>showPage("results"));
 if($("#navPrices")) $("#navPrices").addEventListener("click", ()=>showPage("prices"));
 if($("#navLessons")) $("#navLessons").addEventListener("click", ()=>showPage("lessons"));
+if($("#navTools")) $("#navTools").addEventListener("click", ()=>showPage("tools"));
 window.addEventListener("hashchange", ()=>showPage(pageFromHash(), false));
 
 function ordBadge(live){
@@ -1823,6 +1900,146 @@ function rcCalc(){
 }
 ["rcCap","rcRisk","rcEntry","rcSL"].forEach(id=>{ const e = document.getElementById(id); if(e) e.addEventListener("input", rcCalc); });
 rcCalc();
+
+
+/* ============ GANN TOOLS PAGE (Trend Detector + Square of Nine) ============ */
+let toolsPageActive = false;
+let gtLoadedOnce = false, gtLoading = false;
+const GT_ALIAS = {"NIFTY":"^NSEI","NIFTY50":"^NSEI","BANKNIFTY":"^NSEBANK","SENSEX":"^BSESN","INDIAVIX":"^INDIAVIX"};
+function gtNorm(v){
+  let x = String(v || "").trim().toUpperCase().replace(/\s+/g,"");
+  if(GT_ALIAS[x]) return GT_ALIAS[x];
+  return x.replace(/\.(NS|BO)$/,"");
+}
+function gtSvgLine(values, dmaValues, upGood){
+  const vals = (values || []).filter(v => v != null);
+  if(vals.length < 2) return "";
+  let mn = Infinity, mx = -Infinity;
+  vals.forEach(v=>{ if(v < mn) mn = v; if(v > mx) mx = v; });
+  (dmaValues || []).forEach(v=>{ if(v != null){ if(v < mn) mn = v; if(v > mx) mx = v; } });
+  const rg = (mx - mn) || 1;
+  const X = i => (i / (vals.length - 1) * 100).toFixed(2);
+  const Y = v => (38 - (v - mn) / rg * 34).toFixed(2);
+  const pts = vals.map((v,i)=>X(i) + "," + Y(v)).join(" ");
+  let dmaPts = "";
+  if(dmaValues && dmaValues.length === (values || []).length){
+    const dp = [];
+    dmaValues.forEach((v,i)=>{ if(v != null) dp.push(X(i) + "," + Y(v)); });
+    if(dp.length > 1) dmaPts = '<polyline points="' + dp.join(" ") + '" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.85"/>';
+  }
+  const stroke = upGood ? "#34d399" : "#f87171";
+  return '<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><polygon points="' + pts + ' 100,42 0,42" fill="' + stroke + '" opacity="0.12" stroke="none"/>' + dmaPts + '<polyline points="' + pts + '" fill="none" stroke="' + stroke + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+function gtStatRow(k, v){
+  const r = el("div","gt-stat");
+  r.appendChild(el("span","k", k));
+  r.appendChild(el("span","v", v));
+  return r;
+}
+function renderSqNine(P){
+  const tb = document.getElementById("gtSqBody");
+  if(!tb) return;
+  tb.textContent = "";
+  if(!(P > 0)){
+    const tr = el("tr",""); const td = el("td","", "Sahi anchor price daalo (0 se badi)."); td.colSpan = 3; tr.appendChild(td); tb.appendChild(tr);
+    return;
+  }
+  const sq = Math.sqrt(P);
+  [45,90,135,180,225,270,315,360].forEach(ang=>{
+    const f = ang / 180;
+    const res = (sq + f) * (sq + f);
+    const sup = (sq - f) > 0 ? (sq - f) * (sq - f) : 0;
+    const cardinal = (ang % 90 === 0);
+    const tr = el("tr", cardinal ? "sq-near" : "");
+    const c1 = el("td","");
+    c1.appendChild(el("b","", ang + "\u00B0"));
+    c1.appendChild(el("span","nm", cardinal ? " \u00B7 Cardinal" : " \u00B7 Ordinal"));
+    tr.appendChild(c1);
+    tr.appendChild(el("td","r", fmtRs(Math.round(res * 100) / 100) + " (+" + ((res / P - 1) * 100).toFixed(2) + "%)"));
+    tr.appendChild(el("td","r", sup > 0 ? fmtRs(Math.round(sup * 100) / 100) + " (\u2212" + ((1 - sup / P) * 100).toFixed(2) + "%)" : "\u2014"));
+    tb.appendChild(tr);
+  });
+}
+async function loadTrend(rawSym){
+  if(gtLoading) return; gtLoading = true;
+  const sym = gtNorm(rawSym);
+  const meta = $("#gtMeta");
+  if(!sym){ gtLoading = false; return; }
+  if(meta) meta.textContent = "Trend calculate ho raha hai\u2026 " + sym;
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), 35000);
+  try{
+    const res = await fetch("/api/price?mode=trend&symbol=" + encodeURIComponent(sym), {signal: ctrl.signal, headers:{"Accept":"application/json"}});
+    clearTimeout(timer);
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const d = await res.json();
+    if(d.error || d.price == null) throw new Error(d.error || "empty");
+    gtLoadedOnce = true;
+    const sn = $("#gtSymName"); if(sn) sn.textContent = "\u2014 " + (d.name || sym) + (d.exchange ? " \u00B7 " + d.exchange : "");
+    const scNum = $("#gtScoreNum");
+    if(scNum){ scNum.textContent = d.score; scNum.className = "gt-score-num " + (d.score >= 60 ? "up" : d.score <= 40 ? "down" : ""); }
+    const lab = $("#gtLabel");
+    if(lab){ lab.textContent = d.label; lab.className = "np-mode " + (d.score >= 60 ? "live" : d.score <= 40 ? "sample" : "wait"); }
+    const dot = $("#gtGaugeDot"); if(dot) dot.style.left = Math.min(100, Math.max(0, d.score)) + "%";
+    const stats = $("#gtStats");
+    if(stats){
+      stats.textContent = "";
+      const pc = (v) => v == null ? "\u2014" : (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
+      stats.appendChild(gtStatRow("Price", fmtRs(d.price)));
+      stats.appendChild(gtStatRow("Aaj ka change", pc(d.changePct)));
+      stats.appendChild(gtStatRow("50 DMA", fmtRs(d.dma50)));
+      stats.appendChild(gtStatRow("200 DMA", fmtRs(d.dma200)));
+      stats.appendChild(gtStatRow("200DMA se doori", pc(d.dist200)));
+      stats.appendChild(gtStatRow("52-Week High", fmtRs(d.high52)));
+      stats.appendChild(gtStatRow("52-Week Low", fmtRs(d.low52)));
+      stats.appendChild(gtStatRow("52W range me position", d.pos52 != null ? d.pos52.toFixed(0) + "% (upar = strong)" : "\u2014"));
+      stats.appendChild(gtStatRow("5-Din Change", pc(d.change5dPct)));
+      stats.appendChild(gtStatRow("20-Din Change", pc(d.change20dPct)));
+      stats.appendChild(gtStatRow("Volume Ratio (20d avg)", d.volRatio20 != null ? d.volRatio20.toFixed(2) + "x" : "\u2014"));
+    }
+    const chart = $("#gtChart");
+    if(chart) chart.innerHTML = gtSvgLine(d.closes120, d.dma50Series, d.score >= 45);
+    const fillLvls = (id, list) => {
+      const boxEl = document.getElementById(id);
+      if(!boxEl) return;
+      boxEl.textContent = "";
+      if(!list || !list.length){ boxEl.appendChild(el("div","gt-lvl","Levels nahi mile")); return; }
+      list.forEach(p=>{
+        const r = el("div","gt-lvl");
+        r.appendChild(el("span","", fmtRs(p.price)));
+        r.appendChild(el("span","d", p.date || ""));
+        boxEl.appendChild(r);
+      });
+    };
+    fillLvls("gtSupports", d.supports);
+    fillLvls("gtResistances", d.resistances);
+    const sqIn = $("#gtSqPrice");
+    if(sqIn){ sqIn.value = d.price; renderSqNine(d.price); }
+    if(meta) meta.textContent = "LIVE \u2022 " + (d.symbol || sym) + " \u2022 score " + d.score + "/100 (" + d.label + ") \u2022 updated " + new Date(d.fetchedAt || Date.now()).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}) + " \u2022 " + (d.source || "");
+  }catch(err){
+    clearTimeout(timer);
+    if(meta) meta.textContent = "\u26A0\uFE0F Trend data nahi mila \u2014 ticker sahi se likho (e.g. RELIANCE, TCS, NIFTY) ya thodi der baad dobara try karo.";
+  }
+  gtLoading = false;
+}
+(function(){
+  const chipsBox = $("#gtChips");
+  const syms = [["RELIANCE","RELIANCE"],["TCS","TCS"],["HDFCBANK","HDFCBANK"],["INFY","INFY"],["SBIN","SBIN"],["BEL","BEL"],["TITAN","TITAN"],["NIFTY","^NSEI"]];
+  if(chipsBox){
+    syms.forEach(([label, val])=>{
+      const b = el("button","ex-chip", label);
+      b.type = "button";
+      b.addEventListener("click", ()=>{ const inp = $("#gtSym"); if(inp) inp.value = label; loadTrend(val); });
+      chipsBox.appendChild(b);
+    });
+  }
+  const go = $("#gtGo"), inp = $("#gtSym");
+  if(go) go.addEventListener("click", ()=>loadTrend(inp ? inp.value : ""));
+  if(inp) inp.addEventListener("keydown", ev=>{ if(ev.key === "Enter"){ ev.preventDefault(); loadTrend(inp.value); } });
+  const sqIn = $("#gtSqPrice");
+  if(sqIn) sqIn.addEventListener("input", ()=>renderSqNine(parseFloat(sqIn.value)));
+  renderSqNine(NaN);
+})();
 
 showPage(pageFromHash(), false);
 
