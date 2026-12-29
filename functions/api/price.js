@@ -337,6 +337,117 @@ async function buildTrend(rawSym) {
   };
 }
 
+
+/* ---- Order Flow proxy (Yahoo 15m candles se estimated Delta/CVD/VWAP/POC) ---- */
+async function fetchFull15m(ySym) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const res = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ySym) + "?interval=15m&range=5d", {
+      signal: ctrl.signal,
+      headers: { "User-Agent": UA, "Accept": "application/json" }
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const d = await res.json();
+    const r = d && d.chart && d.chart.result && d.chart.result[0];
+    if (!r || !r.meta) return null;
+    const ts = r.timestamp || [];
+    const q = ((r.indicators || {}).quote || [{}])[0] || {};
+    const rows = [];
+    for (let i = 0; i < ts.length; i++) {
+      const c = q.close && q.close[i];
+      if (c == null) continue;
+      rows.push({
+        ts: ts[i], c: c,
+        o: q.open && q.open[i] != null ? q.open[i] : c,
+        h: q.high && q.high[i] != null ? q.high[i] : c,
+        l: q.low && q.low[i] != null ? q.low[i] : c,
+        v: (q.volume && q.volume[i]) || 0
+      });
+    }
+    return rows.length >= 5 ? { meta: r.meta, rows } : null;
+  } catch (e) { clearTimeout(timer); return null; }
+}
+
+async function buildOrderFlow(rawSym) {
+  let sym = normSym(rawSym);
+  if (!sym) return null;
+  let pack = null, yUsed = sym;
+  if (sym.startsWith("^")) {
+    pack = await fetchFull15m(sym);
+  } else {
+    pack = await fetchFull15m(sym + ".NS");
+    if (pack) yUsed = sym + ".NS";
+    else { pack = await fetchFull15m(sym + ".BO"); if (pack) yUsed = sym + ".BO"; }
+  }
+  if (!pack) return null;
+  const meta = pack.meta;
+  const price = meta.regularMarketPrice != null ? meta.regularMarketPrice : pack.rows[pack.rows.length - 1].c;
+  const r2 = (x) => Math.round(x * 100) / 100;
+  // Last IST day candles
+  const lastKey = Math.floor((pack.rows[pack.rows.length - 1].ts + 19800) / 86400);
+  const day = pack.rows.filter(x => Math.floor((x.ts + 19800) / 86400) === lastKey);
+  while (day.length && !day[day.length - 1].v) day.pop();
+  const totalVol = day.reduce((a, x) => a + x.v, 0);
+  const base = {
+    symbol: sym, yahooSymbol: yUsed,
+    name: meta.longName || meta.shortName || sym,
+    exchange: exchName(meta),
+    price: r2(price),
+    changePct: meta.regularMarketChangePercent != null ? r2(meta.regularMarketChangePercent) : null,
+    prevClose: meta.chartPreviousClose != null ? r2(meta.chartPreviousClose) : null,
+    source: "Yahoo 15-min candles se estimated pressure (proxy) — asli tick footprint nahi"
+  };
+  if (!day.length || totalVol <= 0) return { ...base, noVolume: true };
+  let buyVol = 0, sellVol = 0, cvd = 0, pvSum = 0;
+  const candles = day.map((x, i) => {
+    let sign = x.c >= x.o ? 1 : -1;
+    if (x.c === x.o && i > 0) sign = x.c >= day[i - 1].c ? 1 : -1;
+    const dlt = sign * x.v;
+    if (sign > 0) buyVol += x.v; else sellVol += x.v;
+    cvd += dlt;
+    pvSum += ((x.h + x.l + x.c) / 3) * x.v;
+    const tIso = new Date((x.ts + 19800) * 1000).toISOString().slice(11, 16);
+    return { t: tIso, c: r2(x.c), v: x.v, d: dlt, cvd: cvd };
+  });
+  const delta = buyVol - sellVol;
+  const deltaPct = r2(delta / totalVol * 100);
+  const vwap = pvSum > 0 ? r2(pvSum / totalVol) : null;
+  const dayHigh = r2(Math.max(...day.map(x => x.h)));
+  const dayLow = r2(Math.min(...day.map(x => x.l)));
+  // Volume profile: 12 buckets across day range, volume by candle close
+  const profile = [];
+  if (dayHigh > dayLow) {
+    const w = (dayHigh - dayLow) / 12;
+    const buckets = new Array(12).fill(0);
+    day.forEach(x => {
+      let idx = Math.floor((x.c - dayLow) / w);
+      if (idx < 0) idx = 0; if (idx > 11) idx = 11;
+      buckets[idx] += x.v;
+    });
+    let pocIdx = 0;
+    buckets.forEach((b, i) => { if (b > buckets[pocIdx]) pocIdx = i; });
+    for (let i = 0; i < 12; i++) {
+      profile.push({ price: r2(dayLow + w * (i + 0.5)), vol: buckets[i], pct: r2(buckets[i] / totalVol * 100), poc: i === pocIdx });
+    }
+  }
+  const poc = profile.length ? profile.find(p => p.poc) : null;
+  const avgVol = totalVol / candles.length;
+  const lastVolRatio = avgVol > 0 ? r2((candles[candles.length - 1].v || 0) / avgVol) : null;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const score = Math.round(clamp(50 + deltaPct * 1.1, 0, 100));
+  const label = score >= 72 ? "Strong Buying Pressure" : score >= 58 ? "Buying Pressure" : score >= 43 ? "Neutral / Balance" : score >= 30 ? "Selling Pressure" : "Strong Selling Pressure";
+  return {
+    ...base, noVolume: false,
+    totalVol, buyVol, sellVol, delta, deltaPct,
+    buyPct: r2(buyVol / totalVol * 100), sellPct: r2(sellVol / totalVol * 100),
+    vwap, priceVsVwapPct: vwap ? r2((price / vwap - 1) * 100) : null,
+    dayHigh, dayLow, pocPrice: poc ? poc.price : null, pocPct: poc ? poc.pct : null,
+    lastVolRatio, score, label, candles, profile
+  };
+}
+
 function jsonRes(obj, ttl) {
   return new Response(JSON.stringify(obj), {
     status: 200,
@@ -361,6 +472,17 @@ export async function onRequestGet(context) {
     const res = jsonRes(payload, 60);
     try { if (context.caches) { const c = res.clone(); c.headers.set("Cache-Control", "public, max-age=60, s-maxage=60"); context.waitUntil(context.caches.default.put(context.request, c)); } } catch (e) {}
     return res;
+  }
+
+  if (mode === "orderflow") {
+    const data = await buildOrderFlow(url.searchParams.get("symbol") || "");
+    if (!data) {
+      return new Response(JSON.stringify({ error: "order flow data not found for symbol" }), { status: 502, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
+    }
+    return new Response(JSON.stringify({ fetchedAt: new Date().toISOString(), ...data }), {
+      status: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=120, s-maxage=120" }
+    });
   }
 
   if (mode === "trend") {
