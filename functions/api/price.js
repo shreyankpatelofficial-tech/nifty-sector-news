@@ -115,14 +115,20 @@ function toQuote(symbol, ySym, ch) {
   };
 }
 
+const SYM_ALIAS = { "NIFTY": "^NSEI", "NIFTY50": "^NSEI", "BANKNIFTY": "^NSEBANK", "SENSEX": "^BSESN", "INDIAVIX": "^INDIAVIX" };
+function normSym(raw) {
+  let x = String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (SYM_ALIAS[x]) return SYM_ALIAS[x];
+  return x.replace(/\.(NS|BO)$/, "");
+}
+
 async function quoteFor(raw) {
-  let sym = String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
+  let sym = normSym(raw);
   if (!sym) return null;
   if (sym.startsWith("^")) {
     const ch = await fetchYahooChart(sym);
     return ch ? toQuote(sym, sym, ch) : { symbol: sym, error: "not found" };
   }
-  sym = sym.replace(/\.(NS|BO)$/, "");
   let ch = await fetchYahooChart(sym + ".NS");
   if (ch) return toQuote(sym, sym + ".NS", ch);
   ch = await fetchYahooChart(sym + ".BO");
@@ -206,6 +212,131 @@ async function buildMovers() {
   };
 }
 
+
+/* ---- Trend Detector (Gann: trend + volume rules ka modern score) ---- */
+async function fetchDailyChart(ySym) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const res = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ySym) + "?interval=1d&range=2y", {
+      signal: ctrl.signal,
+      headers: { "User-Agent": UA, "Accept": "application/json" }
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const d = await res.json();
+    const r = d && d.chart && d.chart.result && d.chart.result[0];
+    if (!r || !r.meta) return null;
+    const ts = r.timestamp || [];
+    const q = ((r.indicators || {}).quote || [{}])[0] || {};
+    const rows = [];
+    for (let i = 0; i < ts.length; i++) {
+      const c = q.close && q.close[i];
+      if (c == null) continue;
+      rows.push({ ts: ts[i], close: c, high: q.high && q.high[i] != null ? q.high[i] : c, low: q.low && q.low[i] != null ? q.low[i] : c, vol: (q.volume && q.volume[i]) || 0 });
+    }
+    return rows.length >= 60 ? { meta: r.meta, rows } : null;
+  } catch (e) { clearTimeout(timer); return null; }
+}
+
+function fmtDay(ts) {
+  const iso = new Date((ts + 19800) * 1000).toISOString().slice(0, 10);
+  const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return iso.slice(8, 10) + " " + (mon[parseInt(iso.slice(5, 7), 10) - 1] || "") + " " + iso.slice(0, 4);
+}
+
+async function buildTrend(rawSym) {
+  let sym = normSym(rawSym);
+  if (!sym) return null;
+  let pack = null, yUsed = sym;
+  if (sym.startsWith("^")) {
+    pack = await fetchDailyChart(sym);
+  } else {
+    pack = await fetchDailyChart(sym + ".NS");
+    if (pack) yUsed = sym + ".NS";
+    else { pack = await fetchDailyChart(sym + ".BO"); if (pack) yUsed = sym + ".BO"; }
+  }
+  if (!pack) return null;
+  const meta = pack.meta, rows = pack.rows, n = rows.length;
+  const closes = rows.map(r => r.close);
+  const price = meta.regularMarketPrice != null ? meta.regularMarketPrice : closes[n - 1];
+  const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const dma50 = n >= 50 ? avg(closes.slice(-50)) : null;
+  const dma200 = n >= 200 ? avg(closes.slice(-200)) : null;
+  const w52 = rows.slice(-252);
+  const high52 = Math.max(...w52.map(r => r.high));
+  const low52 = Math.min(...w52.map(r => r.low));
+  const pos52 = high52 > low52 ? (price - low52) / (high52 - low52) * 100 : null;
+  const chg = (back) => (n > back && closes[n - 1 - back] > 0) ? Math.round((price / closes[n - 1 - back] - 1) * 10000) / 100 : null;
+  const dist200 = dma200 ? Math.round((price / dma200 - 1) * 10000) / 100 : null;
+  const dist50 = dma50 ? Math.round((price / dma50 - 1) * 10000) / 100 : null;
+  let volRatio20 = null;
+  if (n >= 21) {
+    const prevV = rows.slice(-21, -1).map(r => r.vol);
+    const av = avg(prevV);
+    const todayVol = meta.regularMarketVolume || rows[n - 1].vol;
+    if (av > 0 && todayVol) volRatio20 = Math.round((todayVol / av) * 100) / 100;
+  }
+  // Swing pivots (5-bar), supports/resistances nearest to price.
+  const pivHi = [], pivLo = [];
+  for (let i = 2; i < n - 2; i++) {
+    const h = rows[i].high, l = rows[i].low;
+    let isH = true, isL = true;
+    for (let k = i - 2; k <= i + 2; k++) {
+      if (k === i) continue;
+      if (rows[k].high > h) isH = false;
+      if (rows[k].low < l) isL = false;
+    }
+    if (isH) pivHi.push({ price: Math.round(h * 100) / 100, date: fmtDay(rows[i].ts) });
+    if (isL) pivLo.push({ price: Math.round(l * 100) / 100, date: fmtDay(rows[i].ts) });
+  }
+  const supports = pivLo.filter(p => p.price < price).sort((a, b) => b.price - a.price).slice(0, 3);
+  const resistances = pivHi.filter(p => p.price > price).sort((a, b) => a.price - b.price).slice(0, 3);
+  if (dma200 && !supports.length) supports.push({ price: Math.round(dma200 * 100) / 100, date: "200 DMA" });
+  if (!resistances.length && high52 > price) resistances.push({ price: Math.round(high52 * 100) / 100, date: "52W High" });
+  // Trend score 0-100 (heuristic from Gann trend rules, documented in UI).
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  let score = 50;
+  if (dist200 != null) score += clamp(dist200, -6, 6) * 2.2;
+  if (dist50 != null) score += clamp(dist50, -4, 4) * 2.5;
+  if (dma50 && dma200) score += clamp((dma50 / dma200 - 1) * 100, -3, 3) * 2.5;
+  if (pos52 != null) score += (pos52 - 50) * 0.35;
+  const c5 = chg(5);
+  if (c5 != null) score += clamp(c5, -4, 4) * 1.8;
+  if (n >= 11) {
+    const prev10 = closes.slice(-11, -1);
+    if (price > Math.max(...prev10)) score += 6;
+    else if (price < Math.min(...prev10)) score -= 6;
+  }
+  const chgToday = meta.regularMarketChangePercent;
+  if (volRatio20 != null && volRatio20 >= 1.3 && chgToday != null) score += (chgToday >= 0 ? 4 : -4);
+  score = Math.round(clamp(score, 0, 100));
+  const label = score >= 75 ? "Strong Uptrend" : score >= 60 ? "Uptrend" : score >= 45 ? "Sideways / Neutral" : score >= 30 ? "Downtrend" : "Strong Downtrend";
+  // dma50 series aligned with last-120 closes slice.
+  const dma50Series = [];
+  const start120 = Math.max(0, n - 120);
+  for (let i = start120; i < n; i++) {
+    dma50Series.push(i >= 49 ? Math.round(avg(closes.slice(i - 49, i + 1)) * 100) / 100 : null);
+  }
+  return {
+    symbol: sym, yahooSymbol: yUsed,
+    name: meta.longName || meta.shortName || sym,
+    exchange: exchName(meta),
+    price: Math.round(price * 100) / 100,
+    changePct: chgToday != null ? Math.round(chgToday * 100) / 100 : null,
+    dma50: dma50 ? Math.round(dma50 * 100) / 100 : null,
+    dma200: dma200 ? Math.round(dma200 * 100) / 100 : null,
+    dist50, dist200,
+    high52: Math.round(high52 * 100) / 100,
+    low52: Math.round(low52 * 100) / 100,
+    pos52: pos52 != null ? Math.round(pos52 * 10) / 10 : null,
+    change5dPct: c5, change20dPct: chg(20), volRatio20,
+    score, label, supports, resistances,
+    closes120: closes.slice(-120).map(v => Math.round(v * 100) / 100),
+    dma50Series
+  };
+}
+
 function jsonRes(obj, ttl) {
   return new Response(JSON.stringify(obj), {
     status: 200,
@@ -230,6 +361,17 @@ export async function onRequestGet(context) {
     const res = jsonRes(payload, 60);
     try { if (context.caches) { const c = res.clone(); c.headers.set("Cache-Control", "public, max-age=60, s-maxage=60"); context.waitUntil(context.caches.default.put(context.request, c)); } } catch (e) {}
     return res;
+  }
+
+  if (mode === "trend") {
+    const data = await buildTrend(url.searchParams.get("symbol") || "");
+    if (!data) {
+      return new Response(JSON.stringify({ error: "trend data not found for symbol" }), { status: 502, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
+    }
+    return new Response(JSON.stringify({ source: "Yahoo Finance (daily trend, Gann rules score)", fetchedAt: new Date().toISOString(), ...data }), {
+      status: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=900, s-maxage=900" }
+    });
   }
 
   const raw = url.searchParams.get("symbols") || "";
